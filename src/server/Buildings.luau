@@ -33,10 +33,32 @@ local WINDOW_COLOR = Color3.fromRGB(170, 220, 240)
 
 local STYLES: { Style } = {
 	{ wall = Color3.fromRGB(225, 120, 95), roof = Color3.fromRGB(110, 60, 55) },
+	{ wall = Color3.fromRGB(240, 205, 130), roof = Color3.fromRGB(150, 95, 60) },
+	{ wall = Color3.fromRGB(130, 180, 215), roof = Color3.fromRGB(60, 85, 120) },
+	{ wall = Color3.fromRGB(160, 200, 145), roof = Color3.fromRGB(80, 110, 80) },
+	{ wall = Color3.fromRGB(215, 165, 200), roof = Color3.fromRGB(115, 75, 110) },
 }
--- Where each building stands. One for now, to get the feel right.
+
+-- Where each building stands. All of them block the middle of the road, where the truck will go.
+-- The first 10 are for every game. The last 6 are the extras for 5 or more players.
 local LAYOUT = {
-	Vector3.new(-6, 0, 110),
+	Vector3.new(-6, 0, 130),
+	Vector3.new(6, 0, 94),
+	Vector3.new(-4, 0, 58),
+	Vector3.new(7, 0, 22),
+	Vector3.new(-7, 0, -14),
+	Vector3.new(5, 0, -50),
+	Vector3.new(-6, 0, -86),
+	Vector3.new(4, 0, -122),
+	Vector3.new(-7, 0, -158),
+	Vector3.new(6, 0, -194),
+
+	Vector3.new(-12, 0, 76),
+	Vector3.new(12, 0, 40),
+	Vector3.new(-12, 0, 4),
+	Vector3.new(12, 0, -68),
+	Vector3.new(-12, 0, -104),
+	Vector3.new(12, 0, -140),
 }
 
 local settings = Config.Smashing
