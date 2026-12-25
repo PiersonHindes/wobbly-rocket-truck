@@ -1,8 +1,9 @@
 --!strict
--- Runs on Roblox's servers. Anything that matters (coins, damage, saves) belongs here.
+-- Runs on Roblox's servers. Anything that matters (scores, damage, saves) belongs here.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Buildings = require(script.Buildings)
 local Bulldozers = require(script.Bulldozers)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Street = require(script.Street)
@@ -12,10 +13,9 @@ local function onPlayerAdded(player: Player)
 	local leaderstats = Instance.new("Folder")
 	leaderstats.Name = "leaderstats"
 
-	local coins = Instance.new("IntValue")
-	coins.Name = "Coins"
-	coins.Value = Config.StartingCoins
-	coins.Parent = leaderstats
+	local smashed = Instance.new("IntValue")
+	smashed.Name = "Smashed"
+	smashed.Parent = leaderstats
 
 	leaderstats.Parent = player
 end
@@ -27,6 +27,7 @@ for _, player in Players:GetPlayers() do
 end
 
 Street.build()
+Buildings.start()
 Bulldozers.start()
 
 print(`[Server] {Config.GameName} is running`)

@@ -3,8 +3,10 @@
 -- The driver's own device moves the bulldozer (see src/client/Driving.luau).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local Buildings = require(script.Parent.Buildings)
 local BulldozerModel = require(script.Parent.BulldozerModel)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Street = require(script.Parent.Street)
@@ -145,7 +147,8 @@ local function giveBulldozer(player: Player, character: Model)
 	bulldozer.prompt.Enabled = bulldozer.seat.Occupant == nil
 end
 
-local function checkEntry(player: Player, entry: Entry, elapsed: number)
+-- Returns true if the bulldozer is somewhere it could really have driven to.
+local function checkEntry(player: Player, entry: Entry, elapsed: number): boolean
 	local cframe = entry.bulldozer.model:GetPivot()
 	local moved = (cframe.Position - entry.lastGoodCFrame.Position) * Vector3.new(1, 0, 1)
 
@@ -162,7 +165,9 @@ local function checkEntry(player: Player, entry: Entry, elapsed: number)
 		placeBulldozer(player, entry, entry.lastGoodCFrame)
 	else
 		entry.lastGoodCFrame = cframe
+		return true
 	end
+	return false
 end
 
 local function onPlayerAdded(player: Player)
@@ -184,11 +189,11 @@ function Bulldozers.start()
 		slots[player] = nil
 	end)
 
-	task.spawn(function()
-		while true do
-			local elapsed = task.wait(check.Interval)
-			for player, entry in entries do
-				checkEntry(player, entry, elapsed)
+	RunService.Heartbeat:Connect(function(elapsed)
+		for player, entry in entries do
+			local isFine = checkEntry(player, entry, elapsed)
+			if isFine and entry.bulldozer.seat.Occupant then
+				Buildings.smash(player, entry.lastGoodCFrame)
 			end
 		end
 	end)

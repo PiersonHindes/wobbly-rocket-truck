@@ -4,7 +4,7 @@ Code lives in `src/` and Rojo syncs it into Roblox Studio.
 
 | Folder | Where it goes | What it's for |
 | --- | --- | --- |
-| `src/server` | ServerScriptService | Rules, coins, saving |
+| `src/server` | ServerScriptService | Rules, scores, saving |
 | `src/client` | StarterPlayerScripts | Input, camera, UI |
 | `src/shared` | ReplicatedStorage | Settings and code both sides use |
 

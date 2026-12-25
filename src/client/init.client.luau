@@ -5,7 +5,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 local Driving = require(script:WaitForChild("Driving"))
+local Smashing = require(script:WaitForChild("Smashing"))
 
+Smashing.start()
 Driving.start()
 
 print(`[Client] Welcome to {Config.GameName}, {Players.LocalPlayer.DisplayName}`)

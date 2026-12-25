@@ -2,7 +2,6 @@
 -- Settings that both the server and the client can read.
 return {
 	GameName = "My Roblox Game",
-	StartingCoins = 0,
 
 	-- The street runs along Z. Players start at the +Z end and drive towards -Z.
 	Street = {
@@ -25,11 +24,29 @@ return {
 
 	-- What the server allows before it puts a bulldozer back.
 	DriveCheck = {
-		Interval = 0.2, -- seconds between checks
 		SpeedLeeway = 1.3, -- 1.3 = up to 30% over top speed is fine
 		LagSeconds = 1.5, -- travel that may arrive in one burst after lag
 		MaxHeight = 25,
 		MinHeight = -10,
 		FlippedSeconds = 2,
+	},
+
+	Smashing = {
+		CollapseAt = 0.6, -- the whole building falls once this share of its bottom blocks is gone
+		CollapseGap = 0.04, -- seconds between blocks in a collapse
+		FallDelay = 0.12, -- how long a block hangs after losing its support
+		SlowPerBlock = 0.18, -- share of speed lost per block hit
+		SlowestSpeed = 12, -- smashing never slows you below this
+		DriverReach = 0.4, -- how far ahead of the bulldozer blocks break
+		ServerReach = 1, -- a little more generous, to allow for lag
+		GuessSeconds = 2, -- how long the server has to agree with a hit
+	},
+
+	Rubble = {
+		MaxPieces = 150, -- never more than this on screen
+		PiecesPerBlock = 6,
+		Lifetime = 2.6,
+		ShrinkTime = 0.5,
+		Spread = 4, -- how hard pieces fly apart
 	},
 }

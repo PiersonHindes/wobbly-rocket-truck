@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Smashing = require(script.Parent:WaitForChild("Smashing"))
 
 local settings = Config.Bulldozer
 local turnSpeed = math.rad(settings.TurnSpeed)
@@ -66,6 +67,10 @@ function Driving.start()
 			local throttle, steer = readControls(seat)
 			currentSteer = easeSteer(currentSteer, steer, deltaTime)
 			setSpeeds(seat, throttle, currentSteer)
+			local chassis = seat.AssemblyRootPart
+			if chassis and chassis.Name == "Chassis" then
+				Smashing.step(chassis, deltaTime)
+			end
 		else
 			currentSteer = 0
 		end
