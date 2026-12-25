@@ -1,0 +1,6 @@
+/build/
+/sourcemap.json
+/roblox.yml
+*.rbxl.lock
+*.rbxlx.lock
+.DS_Store
