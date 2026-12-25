@@ -24,6 +24,16 @@ local function readControls(seat: VehicleSeat): (number, number)
 	return math.clamp(throttle * stretch, -1, 1), math.clamp(steer * stretch, -1, 1)
 end
 
+-- Builds steering up while it is held, so a quick tap is a nudge and a hold is a full turn.
+-- Letting go, or switching sides, straightens up quickly first.
+local function easeSteer(current: number, target: number, deltaTime: number): number
+	local isBuildingUp = current * target >= 0 and math.abs(target) > math.abs(current)
+	local seconds = if isBuildingUp then settings.TurnEaseIn else settings.TurnEaseOut
+	local goal = if current * target < 0 then 0 else target
+	local step = deltaTime / seconds
+	return current + math.clamp(goal - current, -step, step)
+end
+
 local function setSpeeds(seat: VehicleSeat, throttle: number, steer: number)
 	local model = seat.Parent
 	local chassis = model and model:FindFirstChild("Chassis")
@@ -40,8 +50,9 @@ end
 
 function Driving.start()
 	local currentSeat: VehicleSeat? = nil
+	local currentSteer = 0
 
-	RunService.PreSimulation:Connect(function()
+	RunService.PreSimulation:Connect(function(deltaTime)
 		local character = Players.LocalPlayer.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		local seatPart = humanoid and humanoid.SeatPart
@@ -52,7 +63,11 @@ function Driving.start()
 		end
 		currentSeat = seat
 		if seat then
-			setSpeeds(seat, readControls(seat))
+			local throttle, steer = readControls(seat)
+			currentSteer = easeSteer(currentSteer, steer, deltaTime)
+			setSpeeds(seat, throttle, currentSteer)
+		else
+			currentSteer = 0
 		end
 	end)
 end

@@ -16,6 +16,8 @@ return {
 		ForwardSpeed = 32,
 		ReverseSpeed = 20,
 		TurnSpeed = 110, -- degrees per second
+		TurnEaseIn = 0.4, -- seconds of holding to reach full turning; higher = gentler taps
+		TurnEaseOut = 0.12, -- seconds to straighten up after letting go
 		Acceleration = 45, -- how quickly it reaches top speed, and brakes
 		SideGrip = 120, -- higher = less sliding sideways in turns
 		TurnPower = 900, -- higher = turns start and stop more sharply
