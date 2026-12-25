@@ -23,7 +23,7 @@ return {
 	},
 
 	Truck = {
-		Speed = 9, -- studs per second
+		Speed = 30, -- studs per second
 		StartDelay = 10, -- seconds before it sets off
 		Hearts = 3, -- it loses one for each building it hits
 		StartZ = 232,

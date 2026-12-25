@@ -4,11 +4,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
-local TruckPath = require(ReplicatedStorage.Shared.TruckPath)
 
 local LANES = { -21, -10, 10, 21 } -- leaves the middle clear for the truck
 local ROW_GAP = 18
-local DASH_GAP = 10
+local DASH_GAP = 20
 
 local Street = {}
 
@@ -42,10 +41,9 @@ function Street.build()
 		paint(folder, "Pavement", size, CFrame.new(x, 0.1, 0), Color3.fromRGB(165, 165, 160))
 	end
 
-	-- The dashed line shows exactly where the truck will drive.
-	for distance = 0, TruckPath.LENGTH, DASH_GAP do
-		local dash = TruckPath.getCFrame(distance) * CFrame.new(0, 0.1, 0)
-		paint(folder, "Route", Vector3.new(1.4, 0.1, 6), dash, Color3.fromRGB(255, 150, 60))
+	for z = -street.Length / 2 + DASH_GAP / 2, street.Length / 2, DASH_GAP do
+		local spot = CFrame.new(0, 0.1, z)
+		paint(folder, "Dash", Vector3.new(0.8, 0.1, 8), spot, Color3.fromRGB(240, 220, 120))
 	end
 
 	local finish = Config.Truck.FinishZ - 10
