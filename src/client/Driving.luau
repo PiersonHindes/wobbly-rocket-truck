@@ -1,0 +1,60 @@
+--!strict
+-- Moves your own bulldozer. The seat already turns WASD, arrow keys, gamepads and the phone
+-- thumbstick into ThrottleFloat and SteerFloat, so this only passes them on as speeds.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+
+local settings = Config.Bulldozer
+local turnSpeed = math.rad(settings.TurnSpeed)
+
+local Driving = {}
+
+-- A thumbstick pushed diagonally only reaches about 0.7 each way, but W + D gives a full 1 and 1.
+-- This stretches the stick so phone players can also turn at full speed.
+local function readControls(seat: VehicleSeat): (number, number)
+	local throttle, steer = seat.ThrottleFloat, seat.SteerFloat
+	local largest = math.max(math.abs(throttle), math.abs(steer))
+	if largest == 0 then
+		return 0, 0
+	end
+	local stretch = math.sqrt(throttle ^ 2 + steer ^ 2) / largest
+	return math.clamp(throttle * stretch, -1, 1), math.clamp(steer * stretch, -1, 1)
+end
+
+local function setSpeeds(seat: VehicleSeat, throttle: number, steer: number)
+	local model = seat.Parent
+	local chassis = model and model:FindFirstChild("Chassis")
+	local drive = chassis and chassis:FindFirstChild("Drive")
+	local turn = chassis and chassis:FindFirstChild("Turn")
+	if not (drive and drive:IsA("LinearVelocity") and turn and turn:IsA("AngularVelocity")) then
+		return
+	end
+	local topSpeed = if throttle >= 0 then settings.ForwardSpeed else settings.ReverseSpeed
+	-- Forward is -Z, and turning right is a negative turn around Y.
+	drive.VectorVelocity = Vector3.new(0, 0, -throttle * topSpeed)
+	turn.AngularVelocity = Vector3.new(0, -steer * turnSpeed, 0)
+end
+
+function Driving.start()
+	local currentSeat: VehicleSeat? = nil
+
+	RunService.PreSimulation:Connect(function()
+		local character = Players.LocalPlayer.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		local seatPart = humanoid and humanoid.SeatPart
+		local seat = if seatPart and seatPart:IsA("VehicleSeat") then seatPart else nil
+
+		if currentSeat and currentSeat ~= seat then
+			setSpeeds(currentSeat, 0, 0) -- climbed out: brake
+		end
+		currentSeat = seat
+		if seat then
+			setSpeeds(seat, readControls(seat))
+		end
+	end)
+end
+
+return Driving

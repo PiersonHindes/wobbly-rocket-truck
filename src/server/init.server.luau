@@ -3,7 +3,9 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Bulldozers = require(script.Bulldozers)
 local Config = require(ReplicatedStorage.Shared.Config)
+local Street = require(script.Street)
 
 local function onPlayerAdded(player: Player)
 	-- A folder named "leaderstats" shows up on the in-game leaderboard.
@@ -23,5 +25,8 @@ Players.PlayerAdded:Connect(onPlayerAdded)
 for _, player in Players:GetPlayers() do
 	task.spawn(onPlayerAdded, player)
 end
+
+Street.build()
+Bulldozers.start()
 
 print(`[Server] {Config.GameName} is running`)
