@@ -28,6 +28,9 @@ return {
 		Hearts = 3, -- it loses one for each building it hits
 		StartZ = 232,
 		FinishZ = -210,
+		WeaveWidth = 12, -- how far it swerves to each side
+		WeaveLength = 150, -- studs driven for one full left-and-right swerve
+		StraightStart = 50, -- drives straight this far first, past the parked bulldozers
 	},
 
 	-- What the server allows before it puts a bulldozer back.

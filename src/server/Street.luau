@@ -4,21 +4,16 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local TruckPath = require(ReplicatedStorage.Shared.TruckPath)
 
 local LANES = { -21, -10, 10, 21 } -- leaves the middle clear for the truck
 local ROW_GAP = 18
-local DASH_GAP = 20
+local DASH_GAP = 10
 
 local Street = {}
 
 -- Paint only: bulldozers drive on the flat ground underneath, so nothing can snag.
-local function paint(
-	parent: Instance,
-	name: string,
-	size: Vector3,
-	position: Vector3,
-	color: Color3
-)
+local function paint(parent: Instance, name: string, size: Vector3, cframe: CFrame, color: Color3)
 	local part = Instance.new("Part")
 	part.Name = name
 	part.Anchored = true
@@ -29,7 +24,7 @@ local function paint(
 	part.Material = Enum.Material.SmoothPlastic
 	part.Color = color
 	part.Size = size
-	part.Position = position
+	part.CFrame = cframe
 	part.Parent = parent
 end
 
@@ -39,17 +34,18 @@ function Street.build()
 	folder.Name = "Street"
 
 	local roadSize = Vector3.new(street.Width, 0.1, street.Length)
-	paint(folder, "Road", roadSize, Vector3.new(0, 0.05, 0), Color3.fromRGB(70, 72, 78))
+	paint(folder, "Road", roadSize, CFrame.new(0, 0.05, 0), Color3.fromRGB(70, 72, 78))
 
 	for _, side in { -1, 1 } do
 		local x = side * (street.Width + street.PavementWidth) / 2
 		local size = Vector3.new(street.PavementWidth, 0.2, street.Length)
-		paint(folder, "Pavement", size, Vector3.new(x, 0.1, 0), Color3.fromRGB(165, 165, 160))
+		paint(folder, "Pavement", size, CFrame.new(x, 0.1, 0), Color3.fromRGB(165, 165, 160))
 	end
 
-	for z = -street.Length / 2 + DASH_GAP / 2, street.Length / 2, DASH_GAP do
-		local position = Vector3.new(0, 0.1, z)
-		paint(folder, "Dash", Vector3.new(0.8, 0.1, 8), position, Color3.fromRGB(240, 220, 120))
+	-- The dashed line shows exactly where the truck will drive.
+	for distance = 0, TruckPath.LENGTH, DASH_GAP do
+		local dash = TruckPath.getCFrame(distance) * CFrame.new(0, 0.1, 0)
+		paint(folder, "Route", Vector3.new(1.4, 0.1, 6), dash, Color3.fromRGB(255, 150, 60))
 	end
 
 	local finish = Config.Truck.FinishZ - 10
@@ -58,8 +54,8 @@ function Street.build()
 			local color = if (column + row) % 2 == 0
 				then Color3.new(1, 1, 1)
 				else Color3.new(0, 0, 0)
-			local position = Vector3.new((column - 6) * 4, 0.12, finish + row * 4)
-			paint(folder, "Finish", Vector3.new(4, 0.1, 4), position, color)
+			local spot = CFrame.new((column - 6) * 4, 0.12, finish + row * 4)
+			paint(folder, "Finish", Vector3.new(4, 0.1, 4), spot, color)
 		end
 	end
 
