@@ -68,6 +68,9 @@ local folder = Instance.new("Folder")
 folder.Name = "Buildings"
 folder.Parent = Workspace
 
+local crushParams = OverlapParams.new()
+crushParams.FilterType = Enum.RaycastFilterType.Include
+
 local Buildings = {}
 
 local function makePart(name: string, size: Vector3, cframe: CFrame, color: Color3): Part
@@ -82,8 +85,9 @@ local function makePart(name: string, size: Vector3, cframe: CFrame, color: Colo
 	return part
 end
 
-local function addScore(player: Player)
-	local leaderstats = player:FindFirstChild("leaderstats")
+-- No player means the truck did it, and nobody scores.
+local function addScore(player: Player?)
+	local leaderstats = player and player:FindFirstChild("leaderstats")
 	local smashed = leaderstats and leaderstats:FindFirstChild("Smashed")
 	if smashed and smashed:IsA("IntValue") then
 		smashed.Value += 1
@@ -94,10 +98,10 @@ local function isBroken(block: BasePart): boolean
 	return block:GetAttribute("Broken") == true
 end
 
-local breakBlock: (block: BasePart, player: Player) -> ()
+local breakBlock: (block: BasePart, player: Player?) -> ()
 
 -- Everything still standing comes down in a quick ripple, lowest blocks first.
-local function collapse(building: Building, player: Player)
+local function collapse(building: Building, player: Player?)
 	building.isCollapsing = true
 	for _, block in building.all do
 		if not isBroken(block) then
@@ -107,7 +111,7 @@ local function collapse(building: Building, player: Player)
 	end
 end
 
-function breakBlock(block: BasePart, player: Player)
+function breakBlock(block: BasePart, player: Player?)
 	local info = blockInfo[block]
 	if not info or isBroken(block) then
 		return
@@ -235,6 +239,21 @@ function Buildings.smash(player: Player, bulldozerPivot: CFrame)
 	for _, block in SmashZone.getBlocks(bulldozerPivot, settings.ServerReach) do
 		breakBlock(block, player)
 	end
+end
+
+-- Knocks down every building standing in this box, and returns how many there were.
+-- Buildings already falling don't count: a player got to them in time.
+function Buildings.crush(cframe: CFrame, size: Vector3): number
+	crushParams.FilterDescendantsInstances = { folder }
+	local hits = 0
+	for _, block in Workspace:GetPartBoundsInBox(cframe, size, crushParams) do
+		local info = blockInfo[block]
+		if info and not info.building.isCollapsing then
+			hits += 1
+			task.spawn(collapse, info.building, nil)
+		end
+	end
+	return hits
 end
 
 return Buildings

@@ -22,6 +22,14 @@ return {
 		TurnPower = 900, -- higher = turns start and stop more sharply
 	},
 
+	Truck = {
+		Speed = 9, -- studs per second
+		StartDelay = 10, -- seconds before it sets off
+		Hearts = 3, -- it loses one for each building it hits
+		StartZ = 232,
+		FinishZ = -210,
+	},
+
 	-- What the server allows before it puts a bulldozer back.
 	DriveCheck = {
 		SpeedLeeway = 1.3, -- 1.3 = up to 30% over top speed is fine

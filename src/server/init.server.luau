@@ -7,6 +7,7 @@ local Buildings = require(script.Buildings)
 local Bulldozers = require(script.Bulldozers)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Street = require(script.Street)
+local Truck = require(script.Truck)
 
 local function onPlayerAdded(player: Player)
 	-- A folder named "leaderstats" shows up on the in-game leaderboard.
@@ -31,3 +32,9 @@ Buildings.start()
 Bulldozers.start()
 
 print(`[Server] {Config.GameName} is running`)
+
+-- One truck run for now. Repeating rounds come later.
+if #Players:GetPlayers() == 0 then
+	Players.PlayerAdded:Wait()
+end
+Truck.run()

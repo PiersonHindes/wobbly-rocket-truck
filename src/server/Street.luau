@@ -5,7 +5,7 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 
-local LANES = { -18, -6, 6, 18 }
+local LANES = { -21, -10, 10, 21 } -- leaves the middle clear for the truck
 local ROW_GAP = 18
 local DASH_GAP = 20
 
@@ -52,12 +52,23 @@ function Street.build()
 		paint(folder, "Dash", Vector3.new(0.8, 0.1, 8), position, Color3.fromRGB(240, 220, 120))
 	end
 
+	local finish = Config.Truck.FinishZ - 10
+	for column = 0, 12 do
+		for row = 0, 1 do
+			local color = if (column + row) % 2 == 0
+				then Color3.new(1, 1, 1)
+				else Color3.new(0, 0, 0)
+			local position = Vector3.new((column - 6) * 4, 0.12, finish + row * 4)
+			paint(folder, "Finish", Vector3.new(4, 0.1, 4), position, color)
+		end
+	end
+
 	folder.Parent = Workspace
 
-	-- Players appear just behind the parked bulldozers.
+	-- Beside the parked bulldozers, out of the truck's way.
 	local spawnPad = Workspace:FindFirstChildOfClass("SpawnLocation")
 	if spawnPad then
-		spawnPad.CFrame = CFrame.new(0, 0.5, street.Length / 2 + 14)
+		spawnPad.CFrame = CFrame.new(46, 0.5, street.Length / 2 - 20)
 	end
 end
 
