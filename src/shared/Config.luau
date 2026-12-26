@@ -23,10 +23,8 @@ return {
 	},
 
 	Round = {
-		ResultSeconds = 7, -- how long the result shows before the vote
-		VoteSeconds = 10, -- how long everyone has to pick the next map
-		VoteEarlySeconds = 2, -- the vote ends this soon after the last person has picked
-		FirstMap = "ToyTown", -- a new server starts here
+		ResultSeconds = 7, -- how long the result shows before the break
+		BreakSeconds = 15, -- how long the shop stays open; less if everyone presses Ready
 	},
 
 	Difficulty = {

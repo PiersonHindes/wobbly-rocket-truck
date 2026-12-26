@@ -511,6 +511,11 @@ function MapView.start()
 			local isLow = shownMap ~= nil
 				and shownMap.Time == "Night"
 				and shownMap.Weather ~= "Snow"
+			-- No snow in the garage
+			local emitter = snowCloud:FindFirstChildOfClass("ParticleEmitter")
+			if emitter then
+				emitter.Enabled = not Mood.isIndoors()
+			end
 			snowCloud.Position = Vector3.new(spot.X, if isLow then 12 else spot.Y + 14, spot.Z)
 		end
 	end)

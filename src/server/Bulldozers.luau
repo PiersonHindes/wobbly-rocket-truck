@@ -10,7 +10,7 @@ local Workspace = game:GetService("Workspace")
 local Boosts = require(script.Parent.Boosts)
 local Buildings = require(script.Parent.Buildings)
 local BulldozerLook = require(ReplicatedStorage.Shared.BulldozerLook)
-local BulldozerModel = require(script.Parent.BulldozerModel)
+local BulldozerModel = require(ReplicatedStorage.Shared.BulldozerModel)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Modes = require(script.Parent.Modes)
@@ -243,7 +243,13 @@ local function onPlayerAdded(player: Player)
 	player.CharacterAdded:Connect(function(character)
 		giveBulldozer(player, character)
 	end)
-	if player.Character then
+	-- Nobody in the lobby has a bulldozer out on the road.
+	player:GetAttributeChangedSignal("Mode"):Connect(function()
+		if not Modes.hasChosen(player) then
+			removeBulldozer(player)
+		end
+	end)
+	if player.Character and Modes.hasChosen(player) then
 		giveBulldozer(player, player.Character)
 	end
 end

@@ -23,6 +23,9 @@ local lights: { { spot: Attachment, light: PointLight } } = {}
 local lastMoved = 0
 local atmosphere: Atmosphere? = nil
 
+local latestMap: Types.Map? = nil
+local isIndoors = false
+
 local Mood = {}
 
 local function getLook(map: Types.Map): Look
@@ -72,8 +75,26 @@ local function getEffect(className: string): any
 	return created
 end
 
-function Mood.set(map: Types.Map)
-	local look = getLook(map)
+-- Even, bright light for the lobby's garage, whatever time it is outside.
+local function getIndoorLook(map: Types.Map): Look
+	local look = table.clone(map.Lighting) :: any
+	look.ClockTime = 10.2
+	look.Latitude = 28
+	look.Brightness = 1.6
+	look.Ambient = rgb(104, 103, 113)
+	look.OutdoorAmbient = rgb(104, 103, 113)
+	look.HazeColor = rgb(230, 226, 218)
+	look.HazeDensity = 0
+	look.Tint = rgb(255, 250, 242)
+	look.Saturation = 0.08
+	look.Contrast = 0.05
+	look.Bloom, look.BloomFrom, look.Rays = 0.2, 2.2, 0
+	look.SunColor = rgb(0, 0, 0)
+	return look
+end
+
+local function apply(map: Types.Map)
+	local look = if isIndoors then getIndoorLook(map) else getLook(map)
 	Lighting.ClockTime = look.ClockTime
 	Lighting.GeographicLatitude = look.Latitude
 	Lighting.Brightness = look.Brightness
@@ -97,9 +118,9 @@ function Mood.set(map: Types.Map)
 	haze.Decay = look.HazeColor
 	haze.Density = look.HazeDensity
 	haze.Haze = 1.2
-	haze.Glare = if map.Time == "Sunset" then 0.35 else 0
+	haze.Glare = if map.Time == "Sunset" and not isIndoors then 0.35 else 0
 	-- After dark Roblox's own haze turns black, so plain blue fog takes over.
-	local isNight = map.Time == "Night"
+	local isNight = map.Time == "Night" and not isIndoors
 	haze.Parent = if isNight then nil else Lighting
 	atmosphere = haze
 	Lighting.FogColor = NIGHT_HAZE
@@ -119,6 +140,23 @@ function Mood.set(map: Types.Map)
 	local rays = getEffect("SunRaysEffect") :: SunRaysEffect
 	rays.Intensity = look.Rays
 	rays.Spread = 0.7
+end
+
+function Mood.set(map: Types.Map)
+	latestMap = map
+	apply(map)
+end
+
+-- The lobby has its own light. The map's comes back when you leave.
+function Mood.setIndoors(indoors: boolean)
+	isIndoors = indoors
+	if latestMap then
+		apply(latestMap)
+	end
+end
+
+function Mood.isIndoors(): boolean
+	return isIndoors
 end
 
 -- Moves the real lights to the street lamps nearest this spot. Lamps is every lamp in view.

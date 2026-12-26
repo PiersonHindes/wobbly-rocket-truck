@@ -19,7 +19,7 @@ local player = Players.LocalPlayer
 
 local BoostButton = {}
 
-function BoostButton.start(gui: ScreenGui)
+function BoostButton.start(gui: GuiObject)
 	local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Boost") :: RemoteEvent
 
 	local status = ReplicatedStorage:WaitForChild("Round")

@@ -40,6 +40,17 @@ function Maps.getTheme(themeId: unknown): Theme
 	return if type(themeId) == "string" and byId[themeId] then byId[themeId] else themes[1]
 end
 
+-- Any theme except the last one.
+function Maps.pickTheme(random: Random, last: string?): Theme
+	local others: { Theme } = {}
+	for _, theme in themes do
+		if theme.Id ~= last then
+			table.insert(others, theme)
+		end
+	end
+	return if #others > 0 then others[random:NextInteger(1, #others)] else themes[1]
+end
+
 -- The finished map with this id.
 function Maps.get(id: unknown): Map
 	if latest and latest.Id == id then

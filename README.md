@@ -1,12 +1,12 @@
 # Wobbly Rocket Truck
 
-A co-op Roblox game for 1 to 8 players (working title). A truck carrying a fizzing homemade rocket can't stop. Everyone drives a bulldozer and smashes the buildings in its way. Press Shift (or the flame button) to boost. Never flatten a pink Puppy Hotel: that costs a heart. You start with a slow, weak bulldozer. Earn coins (even when you lose), buy upgrades, and get a little further each time. Reaching the finish is meant to be hard. Play solo or together.
+A co-op Roblox game for 1 to 8 players (working title). A truck carrying a fizzing homemade rocket can't stop. Everyone drives a bulldozer and smashes the buildings in its way. Press Shift (or the flame button) to boost. Never flatten a pink Puppy Hotel: that costs a heart. You start with a slow, weak bulldozer. Earn coins (even when you lose), buy upgrades, and get a little further each time. Reaching the finish is meant to be hard. You start in a garage lobby, where you pick Solo or Multiplayer. Maps are random, and the shop opens in the break between races.
 
 Code lives in `src/` and Rojo syncs it into Roblox Studio.
 
 | Folder | Where it goes | What it's for |
 | --- | --- | --- |
-| `src/server` | ServerScriptService | Rules, hits, votes, coins, saving |
+| `src/server` | ServerScriptService | Rules, hits, breaks, coins, saving |
 | `src/client` | StarterPlayerScripts | Driving, camera, screen, scenery, sound |
 | `src/shared` | ReplicatedStorage | Maps, trucks, shop items and settings |
 
@@ -20,8 +20,8 @@ Edit scripts here, not in Studio: Rojo overwrites Studio's copy. The game builds
 ## What's in the player's folder
 | Folder in `src/client` | What it's for |
 | --- | --- |
-| `Screen` | Hearts, buttons, shop, voting and other things on screen |
-| `World` | Road, scenery, building details, day and night |
+| `Screen` | Lobby, hearts, buttons, shop, the break and other things on screen |
+| `World` | Road, scenery, building details, day and night, the lobby's garage |
 | `Vehicles` | Driving, the camera, how the truck and bulldozers move and sound |
 | `Effects` | Smashing, rubble, dust and sounds |
 
@@ -32,8 +32,10 @@ Edit scripts here, not in Studio: Rojo overwrites Studio's copy. The game builds
 
 ## Where to change things
 - Bulldozer speed, crushing power and boost at each level, and what upgrades cost: `src/shared/Upgrades.luau`
-- Camera, smashing, coins earned, vote time: `src/shared/Config.luau`
-- The Solo or Together choice: `src/server/Modes.luau`. Solo moves the player to a server of their own, which only works once the game is published. In Studio, the test server just switches.
+- Camera, smashing, coins earned, length of the break: `src/shared/Config.luau`
+- The lobby: `src/client/Screen/LobbyScreen.luau` for the buttons and `src/client/World/Garage.luau` for the garage. Its music is `Lobby` in `Sounds.luau`.
+- The break between races: `src/server/Breaks.luau` and `src/client/Screen/BreakScreen.luau`
+- The Solo or Multiplayer choice: `src/server/Modes.luau`. In code and saves, Multiplayer is called `Together`; don't change that, or best distances are lost. Solo moves the player to a server of their own, which only works once the game is published. In Studio, the test server just switches.
 - Sounds: the list at the top of `src/client/Effects/Sounds.luau`
 - Colours and style of the screen: `src/client/Screen/Ui.luau`
 - Day, sunset and night light: `src/client/World/Mood.luau`. How often each comes up is `pickTime` in `src/shared/MapBuilder.luau`

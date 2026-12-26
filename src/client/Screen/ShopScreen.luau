@@ -136,7 +136,20 @@ local function addPicture(item: Items.Item, parent: Instance)
 	end
 end
 
-function ShopScreen.start(gui: ScreenGui)
+local setOpen: (isOpen: boolean, tab: Tab?) -> ()
+local setBreak: (isBreak: boolean) -> ()
+
+-- Opens or shuts the shop, on this tab if one is given.
+function ShopScreen.setOpen(isOpen: boolean, tab: Tab?)
+	setOpen(isOpen, tab)
+end
+
+-- Makes room under the shop for the break's own buttons.
+function ShopScreen.setBreak(isBreak: boolean)
+	setBreak(isBreak)
+end
+
+function ShopScreen.start(gui: GuiObject)
 	local request = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Shop") :: RemoteFunction
 	local horn = ReplicatedStorage.Remotes:WaitForChild("Horn") :: RemoteEvent
 	local cards: { Card } = {}
@@ -355,8 +368,18 @@ function ShopScreen.start(gui: ScreenGui)
 
 	local shopButton: TextButton, hornButton: TextButton
 
-	local function setOpen(isOpen: boolean)
+	function setBreak(isBreak: boolean)
+		panel.Size = UDim2.fromScale(0.84, if isBreak then 0.76 else 0.9)
+		panel.Position = UDim2.fromScale(0.5, if isBreak then 0.41 else 0.5)
+		task.defer(fitCards)
+	end
+
+	function setOpen(isOpen: boolean, tab: Tab?)
+		openTab = tab or openTab
 		if panel.Visible == isOpen then
+			if isOpen then
+				showTab(openTab)
+			end
 			return
 		end
 		Sounds.play("Click")
@@ -373,7 +396,9 @@ function ShopScreen.start(gui: ScreenGui)
 		end
 	end
 	local function toggle()
-		setOpen(not panel.Visible)
+		if gui.Visible then -- not from the lobby
+			setOpen(not panel.Visible)
+		end
 	end
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 		task.defer(fitCards)
