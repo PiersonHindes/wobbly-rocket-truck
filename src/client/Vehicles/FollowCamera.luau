@@ -92,6 +92,16 @@ local function fadeProps(eye: Vector3, target: Vector3)
 	end
 end
 
+-- Brings back every bit of scenery that was faded.
+local function showProps()
+	for prop in fadedProps do
+		for _, part in prop.parts do
+			part.LocalTransparencyModifier = 0
+		end
+	end
+	table.clear(fadedProps)
+end
+
 -- getChassis returns the bulldozer you are driving, or nil. isBoosting widens the view a little.
 function FollowCamera.start(getChassis: () -> BasePart?, isBoosting: () -> boolean)
 	local kick, lastFade = 0, 0
@@ -112,6 +122,7 @@ function FollowCamera.start(getChassis: () -> BasePart?, isBoosting: () -> boole
 					camera.CameraType = Enum.CameraType.Custom
 					camera.FieldOfView = NORMAL_VIEW
 					fadeBlockers(camera, nil)
+					showProps()
 				end
 				return
 			end

@@ -13,6 +13,7 @@ local BulldozerLook = require(ReplicatedStorage.Shared.BulldozerLook)
 local BulldozerModel = require(script.Parent.BulldozerModel)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Items = require(ReplicatedStorage.Shared.Items)
+local Modes = require(script.Parent.Modes)
 local Road = require(ReplicatedStorage.Shared.Road)
 local Upgrades = require(ReplicatedStorage.Shared.Upgrades)
 local Truck = require(script.Parent.Truck)
@@ -286,7 +287,8 @@ function Bulldozers.start()
 	RunService.Heartbeat:Connect(function(elapsed)
 		for player, entry in entries do
 			local isFine = checkEntry(player, entry, elapsed)
-			if isFine and entry.bulldozer.seat.Occupant then
+			local isPlaying = entry.bulldozer.seat.Occupant ~= nil and Modes.hasChosen(player)
+			if isFine and isPlaying then
 				Buildings.smash(player, entry.lastGoodCFrame)
 			end
 		end

@@ -39,6 +39,7 @@ type BlockInfo = {
 local settings = Config.Smashing
 local blockInfo: { [BasePart]: BlockInfo } = {}
 local isScoring = false
+local isOpen = false -- nothing can be smashed until the race starts
 -- Goes up at every reset, so a collapse left over from the last round knows to stop.
 local resetCount = 0
 
@@ -348,8 +349,16 @@ function Buildings.setScoring(enabled: boolean)
 	isScoring = enabled
 end
 
+-- Open once the race starts, and shut again when the next map is set up.
+function Buildings.setOpen(open: boolean)
+	isOpen = open
+end
+
 -- Breaks whatever this player's bulldozer is touching.
 function Buildings.smash(player: Player, bulldozerPivot: CFrame)
+	if not isOpen then
+		return
+	end
 	local power = Upgrades.getCrusher(player).Power
 	if Boosts.isBoosting(player) then
 		power *= settings.BoostPower

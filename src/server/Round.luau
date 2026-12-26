@@ -15,6 +15,7 @@ local Scores = require(script.Parent.Scores)
 local Truck = require(script.Parent.Truck)
 local Trucks = require(ReplicatedStorage.Shared.Trucks)
 local Votes = require(script.Parent.Votes)
+local Wallets = require(script.Parent.Wallets)
 local World = require(script.Parent.World)
 
 -- Gives every bulldozer time to arrive back at the start before the buildings reappear.
@@ -34,12 +35,13 @@ status.Parent = ReplicatedStorage
 
 local Round = {}
 
--- Someone has finished loading, picked how to play, and is sitting in their bulldozer.
+-- Someone has finished loading, has their coins and upgrades, picked how to play, and is sitting in
+-- their bulldozer.
 local function isAnyoneReady(): boolean
 	for _, player in Players:GetPlayers() do
 		local character = player.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-		local isPlaying = Modes.hasChosen(player)
+		local isPlaying = Modes.hasChosen(player) and Wallets.isLoaded(player)
 		if
 			isPlaying
 			and player.Presence == Enum.PlayerPresence.Connected
@@ -73,6 +75,7 @@ end
 
 -- Swaps everything over to this map. Used for every round, so nothing can be left behind.
 local function setUp(map: Maps.Map)
+	Buildings.setOpen(false)
 	Truck.clear()
 	Buildings.clear()
 	World.load(map)
@@ -97,6 +100,7 @@ function Round.start()
 
 		local kind = Trucks.List[random:NextInteger(1, #Trucks.List)]
 		Buildings.setScoring(true)
+		Buildings.setOpen(true)
 		status:SetAttribute("Phase", "Playing")
 		Boosts.setRacing(true)
 		local isRacing = true

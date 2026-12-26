@@ -34,6 +34,7 @@ local SHAKE_RANGE = 90 -- buildings further away than this don't shake your came
 local BLADE_FRONT = 7.4
 local BLADE_HALF_WIDTH = 10.5 / 2 + 0.75
 local NORMAL_FRAME = 1 / 60 -- seconds
+local SETTLE_SECONDS = 0.5
 local HOTEL_CORNERS = {
 	Vector3.new(1, 0, 1),
 	Vector3.new(1, 0, -1),
@@ -253,10 +254,10 @@ local function buckle(block: BasePart, movement: Vector3)
 	block:PivotTo((lean * state.home.Rotation) + state.home.Position + pushed)
 end
 
--- A wall you have stopped pushing is solid again.
-local function settleWalls()
+-- A wall you have stopped pushing for this many seconds is solid again.
+local function settleWalls(seconds: number)
 	for block, state in buckling do
-		if os.clock() - state.touchedAt > 0.5 then
+		if os.clock() - state.touchedAt >= seconds then
 			buckling[block] = nil
 			if not isBroken(block) and not guessed[block] then
 				block.CanCollide = true
@@ -331,7 +332,7 @@ function Smashing.step(
 				math.min(limit, if isSteel then settings.SuperToughCrawl else settings.ToughCrawl)
 		end
 	end
-	settleWalls()
+	settleWalls(SETTLE_SECONDS)
 
 	if broken > 0 then
 		Sounds.playAt("Crash", chassis.Position)
@@ -344,6 +345,12 @@ function Smashing.step(
 	local ease = if wanted > drag then settings.SlowEase else settings.RecoverEase
 	drag += (wanted - drag) * (1 - math.exp(-ease * deltaTime))
 	return drag
+end
+
+-- You aren't driving: every wall is solid again at once, and nothing slows you when you get back in.
+function Smashing.stop()
+	settleWalls(0)
+	load, drag = 0, 0
 end
 
 function Smashing.start()

@@ -113,6 +113,9 @@ function Demolition.bringDown(
 			if not building.Parent then
 				return
 			end
+			if block.Transparency == 1 then
+				continue -- the server broke this one first, so it has already been shown
+			end
 			local out = (block.Position - middle) * FLAT * OUTWARDS
 			local high = block.Position.Y / math.max(size.Y, 1)
 			local velocity = out

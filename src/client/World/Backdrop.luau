@@ -8,6 +8,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Maps = require(Shared:WaitForChild("Maps"))
 local Road = require(Shared:WaitForChild("Road"))
+local SideStreets = require(script.Parent:WaitForChild("SideStreets"))
 
 local rgb = Color3.fromRGB
 local WHITE = Color3.new(1, 1, 1)
@@ -20,6 +21,8 @@ local ROWS: { Row } = {
 	{ out = 290, spread = 50, gap = 120, scale = 1 },
 	{ out = 590, spread = 90, gap = 170, scale = 1.75 },
 }
+local SHAPE_REACH, STREET_REACH = 165, 40 -- half as wide as the biggest near shape, and as a side street
+local PUSH, PUSHES = 45, 5 -- shapes that would cover a side street move back this far, this many times
 local ENDS = 5 -- shapes round each end of the road, in each row
 
 local SKY_SIDES = 14
@@ -239,15 +242,28 @@ function Backdrop.build(map: Maps.Map, parent: Instance)
 		shape(add, CFrame.lookAt(spot.Position, flat), row.scale, color, random, isDark)
 	end
 
+	local streets = SideStreets.getSpots(map)
+	local function isOverStreet(position: Vector3, scale: number): boolean
+		return SideStreets.isNear(streets, position, SHAPE_REACH * scale + STREET_REACH)
+	end
+
 	for _, row in ROWS do
 		for distance = 0, length, row.gap do
 			for _, side in { -1, 1 } do
 				local out = row.out + random:NextNumber(0, row.spread)
 				local spot = Road.getCFrame(map, distance, side * out)
+				-- Move back until no side street is underneath.
+				for _ = 1, PUSHES do
+					if not isOverStreet(spot.Position, row.scale) then
+						break
+					end
+					out += PUSH
+					spot = Road.getCFrame(map, distance, side * out)
+				end
 				local middle = Road.getCFrame(map, distance)
 				-- On the inside of a bend this could come too close to another stretch of road.
 				local _, away = Road.getNearest(map, spot.Position)
-				if away > row.out * 0.8 then
+				if away > row.out * 0.8 and not isOverStreet(spot.Position, row.scale) then
 					place(spot, middle.Position, row)
 				end
 			end
@@ -260,7 +276,7 @@ function Backdrop.build(map: Maps.Map, parent: Instance)
 				local out = row.out + random:NextNumber(0, row.spread)
 				local spot = middle * CFrame.Angles(0, angle, 0) * CFrame.new(0, 0, -out)
 				local _, away = Road.getNearest(map, spot.Position)
-				if away > row.out * 0.8 then
+				if away > row.out * 0.8 and not isOverStreet(spot.Position, row.scale) then
 					place(spot, middle.Position, row)
 				end
 			end

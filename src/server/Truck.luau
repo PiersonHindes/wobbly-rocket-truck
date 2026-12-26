@@ -52,6 +52,7 @@ function Truck.run(kind: Trucks.Truck): (boolean, number, number)
 			hearts = math.max(0, hearts - hits - #mistakes)
 			-- Set first, so devices know why the heart went.
 			truck:SetAttribute("Culprit", if culprit then culprit.DisplayName else nil)
+			truck:SetAttribute("CulpritId", if culprit then culprit.UserId else nil)
 			truck:SetAttribute("Hearts", hearts)
 		end
 

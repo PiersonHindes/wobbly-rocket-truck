@@ -22,6 +22,8 @@ local onLooksChanged: (player: Player) -> () = function(_player: Player) end
 -- leaves first, so they can still be saved.
 local waitingCoins: { [Player]: number } = {}
 local isLoading: { [Player]: boolean } = {}
+-- Best distances reached while a save is still loading, by mode
+local waitingBest: { [Player]: { [string]: number } } = {}
 
 local Wallets = {}
 
@@ -68,6 +70,10 @@ local function onPlayerAdded(player: Player)
 	isLoading[player] = nil
 	profile.data.Coins += waitingCoins[player] or 0
 	waitingCoins[player] = nil
+	for mode, percent in waitingBest[player] or {} do
+		profile.data.Best[mode] = math.max(profile.data.Best[mode] or 0, percent)
+	end
+	waitingBest[player] = nil
 	if player.Parent ~= Players or isClosing then
 		-- They left, or the server is shutting down, while it was loading. Save what they
 		-- earned and let go of the save, so their next visit can load it.
@@ -93,12 +99,18 @@ end
 local function onPlayerRemoving(player: Player)
 	if not isLoading[player] then
 		waitingCoins[player] = nil
+		waitingBest[player] = nil
 	end
 	local profile = profiles[player]
 	if profile then
 		profiles[player] = nil
 		saveAndRelease(profile)
 	end
+end
+
+-- Whether this player's coins and upgrades are here yet.
+function Wallets.isLoaded(player: Player): boolean
+	return profiles[player] ~= nil
 end
 
 function Wallets.addCoins(player: Player, amount: number)
@@ -155,6 +167,12 @@ end
 -- Remembers the furthest the truck has got with this player. Returns whether this beat it.
 function Wallets.recordBest(player: Player, mode: string, percent: number): boolean
 	local profile = profiles[player]
+	if not profile and isLoading[player] then
+		local best = waitingBest[player] or {}
+		best[mode] = math.max(best[mode] or 0, percent)
+		waitingBest[player] = best
+		return false -- whether it beats the saved one isn't known yet
+	end
 	if not profile or percent <= (profile.data.Best[mode] or 0) then
 		return false
 	end

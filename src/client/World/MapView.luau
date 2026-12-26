@@ -12,6 +12,7 @@ local Backdrop = require(script.Parent:WaitForChild("Backdrop"))
 local Mood = require(script.Parent:WaitForChild("Mood"))
 local Props = require(script.Parent:WaitForChild("Props"))
 local Road = require(Shared:WaitForChild("Road"))
+local SideStreets = require(script.Parent:WaitForChild("SideStreets"))
 local Types = require(Shared.Maps:WaitForChild("Types"))
 
 local BEND_STEP = 10 -- bends are made of flat slabs this long
@@ -178,16 +179,6 @@ local function paintRoad(map: Maps.Map, parent: Instance, from: number, to: numb
 	end
 end
 
-local function isOnSide(rule: Types.SceneryRule, index: number, side: number): boolean
-	local sides = rule.Sides or "Both"
-	if sides == "Both" then
-		return true
-	elseif sides == "Alternate" then
-		return (index % 2 == 0) == (side == -1)
-	end
-	return (sides == "Left") == (side == -1)
-end
-
 -- Answers for this map, because every tree beside a side street asks again.
 local roomAnswers: { [string]: boolean } = {}
 
@@ -217,7 +208,7 @@ local function isBySideStreet(map: Maps.Map, distance: number, side: number): bo
 			local index = math.round((distance - (rule.Offset or 0)) / rule.Every)
 			local middle = (rule.Offset or 0) + index * rule.Every
 			local isNear = math.abs(distance - middle) < SIDE_STREET_GAP
-			if isNear and index >= 0 and isOnSide(rule, index, side) then
+			if isNear and index >= 0 and SideStreets.isOnSide(rule, index, side) then
 				return hasRoom(map, middle, side, rule.Length)
 			end
 		end
@@ -290,7 +281,7 @@ local function placeScenery(map: Maps.Map, parent: Instance, chunk: Chunk, from:
 			-- The same every time, so friends see the same trees.
 			local random = Random.new(ruleIndex * 10007 + index)
 			for _, side in { -1, 1 } do
-				if isOnSide(rule, index, side) then
+				if SideStreets.isOnSide(rule, index, side) then
 					placeProp(map, parent, chunk, rule, random, distance, side)
 					rest()
 				end

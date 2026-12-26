@@ -214,6 +214,11 @@ local function getSmashed(): number
 	return if smashed and smashed:IsA("IntValue") then smashed.Value else 0
 end
 
+-- Your coins and upgrades arrive together.
+local function isStillLoading(): boolean
+	return player:GetAttribute("Coins") == nil
+end
+
 local function getDrivingTip(): string
 	local input = UserInputService.PreferredInput
 	if input == Enum.PreferredInput.Touch then
@@ -222,6 +227,11 @@ local function getDrivingTip(): string
 		return "Use the left stick to drive"
 	end
 	return "Drive with W A S D or the arrow keys"
+end
+
+-- Two players can share a display name, so check who it really was.
+local function nameCulprit(truck: Instance?, name: string): string
+	return if truck and truck:GetAttribute("CulpritId") == player.UserId then "You" else name
 end
 
 -- getChassis returns the bulldozer you are driving, or nil.
@@ -255,8 +265,7 @@ function Hud.start(gui: ScreenGui, getChassis: () -> BasePart?)
 		ui.hurt.BackgroundTransparency = 0.45
 		TweenService:Create(ui.hurt, HURT, { BackgroundTransparency = 1 }):Play()
 		if type(culprit) == "string" then
-			local who = if culprit == player.DisplayName then "You" else culprit
-			Ui.setText(ui.message, `{who} flattened a Puppy Hotel!`)
+			Ui.setText(ui.message, `{nameCulprit(truck, culprit)} flattened a Puppy Hotel!`)
 			Sounds.play("Mistake")
 		else
 			Ui.setText(ui.message, if left == 1 then "Last heart!" else "Ouch! Heart lost")
@@ -329,7 +338,14 @@ function Hud.start(gui: ScreenGui, getChassis: () -> BasePart?)
 		end
 		local message, detail, count = "", "", ""
 		if phase == "Waiting" then
-			message = "Get in your bulldozer to start"
+			if player:GetAttribute("Mode") == nil then
+				message = "" -- the menu is open
+			elseif isStillLoading() then
+				message = "Loading your upgrades..."
+				detail = "This can take a few minutes if your last game ended badly"
+			else
+				message = "Get in your bulldozer to start"
+			end
 		elseif phase == "Playing" and truck then
 			local countdown = TruckPath.getCountdown(truck)
 			if countdown > 0 then
@@ -362,6 +378,9 @@ function Hud.start(gui: ScreenGui, getChassis: () -> BasePart?)
 		if os.clock() < joinTipUntil then
 			title = "A race is already on!"
 			text = "Smash the buildings ahead of the truck"
+		elseif phase == "Playing" and chassis and isStillLoading() then
+			title = "Loading your upgrades..."
+			text = "You're driving without them until then"
 		elseif phase == "Playing" and chassis and not isTipDone then
 			tipStartedAt = tipStartedAt or os.clock()
 			local from = tipFrom or chassis.Position
@@ -401,6 +420,12 @@ function Hud.start(gui: ScreenGui, getChassis: () -> BasePart?)
 			elseif player:GetAttribute("IsNewBest") then "⭐ Your furthest yet!"
 			elseif won then ""
 			else `Your best: {Attributes.getNumber(player, `Best{status:GetAttribute("Mode")}`)}%`
+		-- Say so if a Puppy Hotel cost the last heart. Nothing else on screen would explain it.
+		local truck = Workspace:FindFirstChild("Truck")
+		local culprit = truck and truck:GetAttribute("Culprit")
+		if not won and type(culprit) == "string" then
+			ui.best.Text = `{nameCulprit(truck, culprit)} flattened a Puppy Hotel!`
+		end
 		Ui.pop(ui.cardScale, 0.5)
 	end
 

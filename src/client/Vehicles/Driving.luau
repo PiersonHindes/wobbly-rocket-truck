@@ -29,6 +29,14 @@ function Driving.isBoosting(): boolean
 	return type(untilTime) == "number" and Workspace:GetServerTimeNow() < untilTime
 end
 
+-- Bulldozers stay put until you have picked how to play and the race is ready to start.
+local function isHeld(): boolean
+	local status = ReplicatedStorage:FindFirstChild("Round")
+	return Players.LocalPlayer:GetAttribute("Mode") == nil
+		or not status
+		or status:GetAttribute("Phase") == "Waiting"
+end
+
 -- A thumbstick pushed diagonally only reaches about 0.7 each way, but W + D gives a full 1 and 1.
 -- This stretches the stick so phone players can also turn at full speed.
 local function readControls(seat: VehicleSeat): (number, number)
@@ -94,7 +102,11 @@ function Driving.start()
 			setSpeeds(currentSeat, 0, 0, 0) -- climbed out: brake
 		end
 		currentSeat = seat
-		if seat then
+		if seat and isHeld() then
+			currentSteer = 0
+			Smashing.stop()
+			setSpeeds(seat, 0, 0, 0)
+		elseif seat then
 			local throttle, steer = readControls(seat)
 			currentSteer = easeSteer(currentSteer, steer, deltaTime)
 			local chassis = Driving.getChassis()
@@ -105,6 +117,7 @@ function Driving.start()
 			setSpeeds(seat, throttle, currentSteer, drag)
 		else
 			currentSteer = 0
+			Smashing.stop()
 		end
 	end)
 end

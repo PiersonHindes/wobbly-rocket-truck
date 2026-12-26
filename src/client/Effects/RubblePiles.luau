@@ -53,7 +53,9 @@ function RubblePiles.add(building: Model)
 	end
 
 	-- The middle and size of the ground floor, measured along the building's own sides.
-	local turn = ground[1].CFrame.Rotation
+	-- A pushed wall may be leaning, so only keep which way it faces.
+	local facing = ground[1].CFrame.LookVector * Vector3.new(1, 0, 1)
+	local turn = CFrame.lookAt(Vector3.zero, facing)
 	local low, high = Vector3.one * math.huge, Vector3.one * -math.huge
 	for _, block in ground do
 		local spot = turn:PointToObjectSpace(block.Position)

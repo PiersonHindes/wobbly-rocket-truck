@@ -6,6 +6,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local SmashZone = require(ReplicatedStorage.Shared:WaitForChild("SmashZone"))
 
 local settings = Config.Rubble
 local random = Random.new()
@@ -146,6 +147,9 @@ function Rubble.launch(block: BasePart, velocity: Vector3)
 	part.CanQuery = false
 	part.CanCollide = true
 	part.LocalTransparencyModifier = 0
+	-- The real block is often hidden by now, and its copy has to be seen.
+	SmashZone.setBlockVisible(part, true)
+	part.CanQuery = false
 	-- A little smaller, so it doesn't catch on the pieces beside it.
 	part.Size = block.Size * 0.96
 	for _, detail in part:GetChildren() do

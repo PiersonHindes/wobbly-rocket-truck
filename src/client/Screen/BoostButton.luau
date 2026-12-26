@@ -22,8 +22,15 @@ local BoostButton = {}
 function BoostButton.start(gui: ScreenGui)
 	local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Boost") :: RemoteEvent
 
+	local status = ReplicatedStorage:WaitForChild("Round")
+
+	-- The server only allows boosts during a race.
+	local function isRacing(): boolean
+		return status:GetAttribute("Phase") == "Playing" and player:GetAttribute("Mode") ~= nil
+	end
+
 	local function press()
-		if Attributes.getNumber(player, "BoostCharge") >= 1 then
+		if isRacing() and Attributes.getNumber(player, "BoostCharge") >= 1 then
 			remote:FireServer()
 		end
 	end
@@ -96,7 +103,7 @@ function BoostButton.start(gui: ScreenGui)
 		local left = Attributes.getNumber(player, "BoostUntil") - Workspace:GetServerTimeNow()
 		local isBoosting = left > 0
 		local charge = Attributes.getNumber(player, "BoostCharge")
-		local isReady = charge >= 1 and not isBoosting
+		local isReady = isRacing() and charge >= 1 and not isBoosting
 		if charge ~= lastShown then
 			lastShown = charge
 			TweenService:Create(fill, FILL, { Size = UDim2.fromScale(1, charge) }):Play()
