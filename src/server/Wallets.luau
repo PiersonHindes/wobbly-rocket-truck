@@ -13,9 +13,13 @@ local SHUTDOWN_SECONDS = 25
 local store: Profiles.Store? = nil
 local profiles: { [Player]: Profiles.Profile } = {}
 local savesRunning = 0
+local loadsRunning = 0
+local isClosing = false -- the server is shutting down
 local onLooksChanged: (player: Player) -> () = function(_player: Player) end
--- Coins earned while a save is still loading
+-- Coins earned while a save is still loading. Kept until the load finishes, even if the player
+-- leaves first, so they can still be saved.
 local waitingCoins: { [Player]: number } = {}
+local isLoading: { [Player]: boolean } = {}
 
 local Wallets = {}
 
@@ -41,14 +45,29 @@ local function saveAndRelease(profile: Profiles.Profile)
 end
 
 local function onPlayerAdded(player: Player)
-	local profile = Profiles.load(store, player.UserId)
-	if player.Parent ~= Players then
-		saveAndRelease(profile) -- they left while it was loading
-		return
+	if isLoading[player] or profiles[player] then
+		return -- already loading or loaded
 	end
-	profiles[player] = profile
+	isLoading[player] = true
+	loadsRunning += 1
+	local profile = Profiles.load(store, player.UserId, function(): boolean
+		-- Waiting for another server's lock can take minutes. It is only worth it while the
+		-- player is here, or has coins from this visit to save, and the server isn't closing.
+		local isHere = player.Parent == Players
+		return not isClosing and (isHere or (waitingCoins[player] or 0) > 0)
+	end)
+	isLoading[player] = nil
 	profile.data.Coins += waitingCoins[player] or 0
 	waitingCoins[player] = nil
+	if player.Parent ~= Players or isClosing then
+		-- They left, or the server is shutting down, while it was loading. Save what they
+		-- earned and let go of the save, so their next visit can load it.
+		saveAndRelease(profile)
+		loadsRunning -= 1
+		return
+	end
+	loadsRunning -= 1
+	profiles[player] = profile
 	show(player, profile)
 	onLooksChanged(player)
 
@@ -63,7 +82,9 @@ local function onPlayerAdded(player: Player)
 end
 
 local function onPlayerRemoving(player: Player)
-	waitingCoins[player] = nil
+	if not isLoading[player] then
+		waitingCoins[player] = nil
+	end
 	local profile = profiles[player]
 	if profile then
 		profiles[player] = nil
@@ -76,7 +97,7 @@ function Wallets.addCoins(player: Player, amount: number)
 	if profile then
 		profile.data.Coins += amount
 		show(player, profile)
-	else
+	elseif isLoading[player] or player.Parent == Players then
 		waitingCoins[player] = (waitingCoins[player] or 0) + amount
 	end
 end
@@ -130,11 +151,13 @@ function Wallets.start(looksChanged: (player: Player) -> ())
 	Players.PlayerRemoving:Connect(onPlayerRemoving)
 
 	game:BindToClose(function()
+		-- Loads still running stop waiting for locks, then save and let go by themselves.
+		isClosing = true
 		for player in profiles do
 			task.spawn(onPlayerRemoving, player)
 		end
 		local deadline = os.clock() + SHUTDOWN_SECONDS
-		while savesRunning > 0 and os.clock() < deadline do
+		while (savesRunning > 0 or loadsRunning > 0) and os.clock() < deadline do
 			task.wait()
 		end
 	end)
