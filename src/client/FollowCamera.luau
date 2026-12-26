@@ -8,17 +8,24 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local Effects = require(script.Parent:WaitForChild("Effects"))
+local MapView = require(script.Parent:WaitForChild("MapView"))
+local Props = require(script.Parent:WaitForChild("Props"))
 local SmashZone = require(Shared:WaitForChild("SmashZone"))
 
 local settings = Config.Camera
 
 local FollowCamera = {}
 
+local FLAT = Vector3.new(1, 0, 1)
+local PROP_GAP = 4 -- fades scenery that comes this close to hiding you
+
 local faded: { [BasePart]: boolean } = {}
+local fadedProps: { [Props.Tall]: boolean } = {}
 
 local function setFade(block: BasePart, amount: number)
 	block.LocalTransparencyModifier = amount
-	for _, child in block:GetChildren() do
+	for _, child in block:GetDescendants() do
 		if child:IsA("BasePart") then
 			child.LocalTransparencyModifier = amount
 		end
@@ -45,6 +52,39 @@ local function fadeBlockers(camera: Camera, target: Vector3?)
 		if not faded[block] then
 			faded[block] = true
 			setFade(block, settings.BlockerFade)
+		end
+	end
+end
+
+-- Scenery can't be found by the camera's own check, because nothing can touch it. So measure how
+-- close each tall prop is to the line from the camera to the bulldozer.
+local function isPropBlocking(prop: Props.Tall, eye: Vector3, target: Vector3): boolean
+	local line = (target - eye) * FLAT
+	local length = line.Magnitude
+	if length < 1 then
+		return false
+	end
+	local along = ((prop.position - eye) * FLAT):Dot(line / length)
+	if along < -prop.radius or along > length + prop.radius then
+		return false
+	end
+	local closest = eye * FLAT + line / length * along
+	if (prop.position * FLAT - closest).Magnitude > prop.radius + PROP_GAP then
+		return false
+	end
+	-- The sight line gets lower towards the bulldozer. Is the prop taller than it there?
+	local nearEnd = math.clamp((along + prop.radius) / length, 0, 1)
+	return prop.height > eye.Y + (target.Y - eye.Y) * nearEnd - PROP_GAP
+end
+
+local function fadeProps(eye: Vector3, target: Vector3)
+	for _, prop in MapView.getTallProps() do
+		local isBlocking = isPropBlocking(prop, eye, target)
+		if isBlocking ~= (fadedProps[prop] == true) then
+			fadedProps[prop] = if isBlocking then true else nil
+			for _, part in prop.parts do
+				part.LocalTransparencyModifier = if isBlocking then settings.BlockerFade else 0
+			end
 		end
 	end
 end
@@ -83,9 +123,10 @@ function FollowCamera.start(getChassis: () -> BasePart?)
 			local eye = base * Vector3.new(0, settings.Height, settings.Distance)
 			local focus = base * Vector3.new(0, 0, -settings.LookAhead)
 			camera.CameraType = Enum.CameraType.Scriptable
-			camera.CFrame = CFrame.lookAt(eye, focus)
+			camera.CFrame = CFrame.lookAt(eye, focus) * Effects.getShake(deltaTime)
 			camera.Focus = chassis.CFrame
 			fadeBlockers(camera, chassis.Position)
+			fadeProps(eye, chassis.Position)
 		end
 	)
 end

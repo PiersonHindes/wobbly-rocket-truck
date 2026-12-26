@@ -8,17 +8,20 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Buildings = require(script.Parent.Buildings)
+local BulldozerLook = require(ReplicatedStorage.Shared.BulldozerLook)
 local BulldozerModel = require(script.Parent.BulldozerModel)
 local Config = require(ReplicatedStorage.Shared.Config)
-local Street = require(script.Parent.Street)
+local Items = require(ReplicatedStorage.Shared.Items)
+local Truck = require(script.Parent.Truck)
+local World = require(script.Parent.World)
 
 type Entry = {
 	bulldozer: BulldozerModel.Bulldozer,
-	parkingSpot: CFrame,
 	lastGoodCFrame: CFrame,
 	travelAllowance: number,
 	flippedFor: number,
 	driver: Humanoid?,
+	driven: number, -- studs driven this round
 }
 
 local COLORS = {
@@ -134,24 +137,45 @@ local function onOccupantChanged(player: Player, entry: Entry)
 	end
 end
 
+-- Puts a player's paint, blade and topper on their bulldozer.
+function Bulldozers.dress(player: Player)
+	local entry = entries[player]
+	if entry then
+		BulldozerLook.dress(
+			entry.bulldozer.model,
+			Items.getEquipped(player, "Paint"),
+			Items.getEquipped(player, "Blade"),
+			Items.getEquipped(player, "Topper"),
+			COLORS[(claimSlot(player) - 1) % #COLORS + 1]
+		)
+	end
+end
+
 local function giveBulldozer(player: Player, character: Model)
 	removeBulldozer(player)
 
 	local slot = claimSlot(player)
-	local parkingSpot = Street.getParkingSpot(slot)
+	local truckDistance = Truck.getDistance()
+	local startSpot = if truckDistance > 0
+		then World.getJoinSpot(truckDistance, slot)
+		else World.getParkingSpot(slot)
 	local bulldozer = BulldozerModel.build(player.DisplayName, COLORS[(slot - 1) % #COLORS + 1])
-	bulldozer.model:PivotTo(parkingSpot)
+	bulldozer.model:PivotTo(startSpot)
+	-- So devices know whose it is, for sounds and shop previews.
+	bulldozer.model:SetAttribute("OwnerId", player.UserId)
+	bulldozer.model:SetAttribute("SlotColor", COLORS[(slot - 1) % #COLORS + 1])
 	bulldozer.model.Parent = folder
 
 	local entry: Entry = {
 		bulldozer = bulldozer,
-		parkingSpot = parkingSpot,
-		lastGoodCFrame = parkingSpot,
+		lastGoodCFrame = startSpot,
 		travelAllowance = maxAllowance,
 		flippedFor = 0,
 		driver = nil,
+		driven = 0,
 	}
 	entries[player] = entry
+	Bulldozers.dress(player)
 	bulldozer.chassis:SetNetworkOwner(player)
 
 	bulldozer.seat:GetPropertyChangedSignal("Occupant"):Connect(function()
@@ -191,11 +215,16 @@ local function checkEntry(player: Player, entry: Entry, elapsed: number): boolea
 	-- Written as "not (all fine)" so that broken numbers (NaN) also count as cheating.
 	local height = cframe.Position.Y
 	if not (height > check.MinHeight) or entry.flippedFor > check.FlippedSeconds then
-		placeBulldozer(player, entry, entry.parkingSpot)
+		placeBulldozer(player, entry, World.getRescueSpot(entry.lastGoodCFrame.Position))
 	elseif not (entry.travelAllowance >= 0 and height < check.MaxHeight) then
 		placeBulldozer(player, entry, entry.lastGoodCFrame)
+	elseif World.isOffRoad(cframe.Position) then
+		placeBulldozer(player, entry, World.getRescueSpot(cframe.Position))
 	else
 		entry.lastGoodCFrame = cframe
+		if entry.driver then
+			entry.driven += moved.Magnitude
+		end
 		return true
 	end
 	return false
@@ -210,10 +239,17 @@ local function onPlayerAdded(player: Player)
 	end
 end
 
+-- How far this player has driven this round.
+function Bulldozers.getDriven(player: Player): number
+	local entry = entries[player]
+	return if entry then entry.driven else 0
+end
+
 -- Everyone goes back to their parking spot, in their seat, ready for the next round.
 function Bulldozers.reset()
 	for player, entry in entries do
-		placeBulldozer(player, entry, entry.parkingSpot)
+		entry.driven = 0
+		placeBulldozer(player, entry, World.getParkingSpot(claimSlot(player)))
 		seatPlayer(player, entry)
 	end
 end

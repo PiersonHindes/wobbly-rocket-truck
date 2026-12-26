@@ -7,7 +7,9 @@ local Buildings = require(script.Buildings)
 local Bulldozers = require(script.Bulldozers)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Round = require(script.Round)
-local Street = require(script.Street)
+local Shop = require(script.Shop)
+local Wallets = require(script.Wallets)
+local World = require(script.World)
 
 local function onPlayerAdded(player: Player)
 	-- A folder named "leaderstats" shows up on the in-game leaderboard.
@@ -27,9 +29,11 @@ for _, player in Players:GetPlayers() do
 	task.spawn(onPlayerAdded, player)
 end
 
-Street.build()
+World.load(World.getMap())
 Buildings.start()
 Bulldozers.start()
+Wallets.start(Bulldozers.dress)
+Shop.start()
 
 print(`[Server] {Config.GameName} is running`)
 

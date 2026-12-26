@@ -6,13 +6,11 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Buildings = require(script.Parent.Buildings)
-local Config = require(ReplicatedStorage.Shared.Config)
 local TruckModel = require(script.Parent.TruckModel)
 local TruckPath = require(ReplicatedStorage.Shared.TruckPath)
+local Trucks = require(ReplicatedStorage.Shared.Trucks)
+local World = require(script.Parent.World)
 
-local settings = Config.Truck
--- A touch narrower than the truck looks, so near misses count as misses.
-local HIT_SIZE = Vector3.new(6.4, 7, 21)
 local HIT_CENTER = CFrame.new(0, 4, 0)
 
 local random = Random.new()
@@ -21,31 +19,42 @@ local current: Model? = nil
 
 local Truck = {}
 
--- Drives the truck down the street once. Returns true if it made it.
-function Truck.run(): boolean
-	local truck = TruckModel.build()
+-- How far the truck has driven, or 0 while it waits or when there isn't one.
+function Truck.getDistance(): number
+	return if current then TruckPath.getDistance(current) else 0
+end
+
+-- Drives one truck down the road. Returns whether it made it, and how many hearts were left.
+function Truck.run(kind: Trucks.Truck): (boolean, number)
+	local map = World.getMap()
+	local truck = TruckModel.build(kind.Id)
+	truck:SetAttribute("Map", map.Id)
+	truck:SetAttribute("Kind", kind.Id)
 	truck:SetAttribute("PathSeed", random:NextInteger(1, 1000000))
 	truck:PivotTo(TruckPath.getCFrame(truck, 0))
-	truck:SetAttribute("Hearts", settings.Hearts)
-	truck:SetAttribute("StartTime", Workspace:GetServerTimeNow() + settings.StartDelay)
+	truck:SetAttribute("Hearts", kind.Hearts)
+	local wait = map.HeadStart + kind.ExtraWait
+	truck:SetAttribute("StartTime", Workspace:GetServerTimeNow() + wait)
 	truck.Parent = Workspace
 	current = truck
 
-	local hearts = settings.Hearts
+	local length = TruckPath.getLength(truck)
+	local hearts = kind.Hearts
 	while true do
 		RunService.Heartbeat:Wait()
 		local distance = TruckPath.getDistance(truck)
-		local hits = Buildings.crush(TruckPath.getCFrame(truck, distance) * HIT_CENTER, HIT_SIZE)
+		local hits =
+			Buildings.crush(TruckPath.getCFrame(truck, distance) * HIT_CENTER, kind.HitSize)
 		if hits > 0 then
 			hearts = math.max(0, hearts - hits)
 			truck:SetAttribute("Hearts", hearts)
 		end
 
-		if hearts == 0 or distance >= TruckPath.LENGTH then
+		if hearts == 0 or distance >= length then
 			local won = hearts > 0
 			truck:SetAttribute("StoppedAt", distance)
 			truck:SetAttribute("Result", if won then "Won" else "Lost")
-			return won
+			return won, hearts
 		end
 	end
 end

@@ -29,9 +29,11 @@ function SmashZone.setBlockVisible(block: BasePart, visible: boolean)
 	block.Transparency = if visible then 0 else 1
 	block.CanCollide = visible
 	block.CanQuery = visible
-	for _, child in block:GetChildren() do
-		if child:IsA("BasePart") then
-			child.Transparency = if visible then 0 else 1
+	for _, detail in block:GetDescendants() do
+		if detail:IsA("BasePart") then
+			detail.Transparency = if visible then 0 else 1
+		elseif detail:IsA("SurfaceGui") then
+			detail.Enabled = visible
 		end
 	end
 end

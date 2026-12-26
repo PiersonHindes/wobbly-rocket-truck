@@ -45,6 +45,7 @@ function BulldozerModel.build(ownerName: string, color: Color3): Bulldozer
 	local chassis = Instance.new("Part")
 	setUpPart(chassis, "Chassis", Vector3.new(6, 2, 10), Vector3.new(0, 2, 0), color)
 	chassis.RootPriority = 100
+	chassis:SetAttribute("Role", "Body")
 	chassis.Parent = model
 	model.PrimaryPart = chassis
 	chassis.PivotOffset = CFrame.new(0, -2, 0) -- measure the model's position from the ground
@@ -57,8 +58,16 @@ function BulldozerModel.build(ownerName: string, color: Color3): Bulldozer
 		part.Parent = model
 	end
 
-	local function addBlock(name: string, size: Vector3, offset: Vector3, blockColor: Color3): Part
+	-- Role says which colour BulldozerLook gives a part.
+	local function addBlock(
+		name: string,
+		size: Vector3,
+		offset: Vector3,
+		blockColor: Color3,
+		role: string?
+	): Part
 		local part = Instance.new("Part")
+		part:SetAttribute("Role", role)
 		setUpPart(part, name, size, offset, blockColor)
 		attach(part)
 		return part
@@ -72,10 +81,57 @@ function BulldozerModel.build(ownerName: string, color: Color3): Bulldozer
 			addBlock("Arm", Vector3.new(0.6, 0.6, 2.2), Vector3.new(side * 2.4, 1.8, -5.8), DARK)
 		arm.CanCollide = false
 	end
-	addBlock("Blade", Vector3.new(10.5, 3.4, 0.8), Vector3.new(0, 1.9, -7), STEEL)
-	addBlock("Hood", Vector3.new(4, 1.8, 4), Vector3.new(0, 3.9, -2.6), color)
+	addBlock("Blade", Vector3.new(10.5, 3.4, 0.8), Vector3.new(0, 1.9, -7), STEEL, "Blade")
+	addBlock("Hood", Vector3.new(4, 1.8, 4), Vector3.new(0, 3.9, -2.6), color, "Body")
 	addBlock("Exhaust", Vector3.new(0.6, 1.8, 0.6), Vector3.new(1.2, 5.7, -3.4), DARK)
-	addBlock("Engine", Vector3.new(5, 1.4, 1.4), Vector3.new(0, 3.7, 4.2), DARK)
+	addBlock("Engine", Vector3.new(5, 1.4, 1.4), Vector3.new(0, 3.7, 4.2), DARK, "Trim")
+
+	-- Details are weightless and can't be touched, so they don't change the driving.
+	local function addDetail(
+		name: string,
+		size: Vector3,
+		offset: CFrame,
+		detailColor: Color3,
+		role: string?
+	): Part
+		local part = Instance.new("Part")
+		part.Name = name
+		part.Massless = true
+		part.CanCollide = false
+		part.CanTouch = false
+		part.CanQuery = false
+		part.Material = Enum.Material.SmoothPlastic
+		part.Size = size
+		part.CFrame = offset
+		part.Color = detailColor
+		part:SetAttribute("Role", role)
+		attach(part)
+		return part
+	end
+	for _, side in { -1, 1 } do
+		for _, z in { -3.6, 0, 3.6 } do
+			local wheel =
+				addDetail("Wheel", Vector3.new(2, 1.7, 1.7), CFrame.new(side * 3.9, 1.2, z), STEEL)
+			wheel.Shape = Enum.PartType.Cylinder
+		end
+		addDetail("Mudguard", Vector3.new(2, 0.3, 8), CFrame.new(side * 3.9, 2.9, 0), color, "Body")
+		local lamp = addDetail(
+			"Headlight",
+			Vector3.new(0.9, 0.9, 0.3),
+			CFrame.new(side * 1.3, 4, -4.7),
+			Color3.fromRGB(255, 245, 200)
+		)
+		lamp.Material = Enum.Material.Neon
+		addDetail(
+			"TailLight",
+			Vector3.new(0.8, 0.6, 0.3),
+			CFrame.new(side * 2.3, 2.2, 5.1),
+			Color3.fromRGB(235, 60, 55)
+		)
+	end
+	addDetail("Grille", Vector3.new(2.6, 1, 0.2), CFrame.new(0, 3.4, -4.65), DARK, "Trim")
+	addDetail("SeatBack", Vector3.new(2.4, 2, 0.5), CFrame.new(0, 4.4, 2.6), DARK, "Trim")
+	addDetail("Stripe", Vector3.new(0.9, 0.1, 4.1), CFrame.new(-0.6, 4.85, -2.6), DARK, "Trim")
 
 	local seat = Instance.new("VehicleSeat")
 	setUpPart(seat, "Seat", Vector3.new(2.4, 0.6, 2.4), Vector3.new(0, 3.3, 1.2), DARK)
@@ -99,7 +155,7 @@ function BulldozerModel.build(ownerName: string, color: Color3): Bulldozer
 
 	local mass = 0
 	for _, part in model:GetDescendants() do
-		if part:IsA("BasePart") then
+		if part:IsA("BasePart") and not part.Massless then
 			mass += part:GetMass()
 		end
 	end

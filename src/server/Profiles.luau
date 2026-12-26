@@ -1,0 +1,231 @@
+--!strict
+-- Loads and saves each player's coins and items, safely:
+--  * Only one server can use a player's save at a time (the Lock), so nothing can be copied by
+--    hopping between servers.
+--  * If a save can't be loaded, the player gets temporary data that is never written, so the
+--    real save can't be overwritten.
+--  * It saves regularly, when someone leaves, and when the server shuts down.
+local DataStoreService = game:GetService("DataStoreService")
+local HttpService = game:GetService("HttpService")
+
+export type Data = {
+	Version: number,
+	Coins: number,
+	Owned: { [string]: boolean },
+	Equipped: { [string]: string },
+}
+
+type Lock = { Session: string, At: number }
+type Saved = { Data: any, Lock: Lock? }
+
+-- The parts of a Roblox data store that are used here, so tests can pass in a stand-in.
+export type Store = {
+	UpdateAsync: (self: any, key: string, change: (saved: any) -> (any, { number }?)) -> any,
+}
+
+export type Profile = {
+	userId: number,
+	data: Data,
+	session: string,
+	canSave: boolean, -- false = temporary data
+	isBusy: boolean,
+}
+
+local STORE_NAME = "PlayerSaves"
+local VERSION = 1
+local MAX_COINS = 1e9
+
+local settings = {
+	Attempts = 4,
+	RetrySeconds = 1, -- doubles after every failed attempt
+	LockSeconds = 180, -- a lock older than this was left behind by a server that crashed
+	LockAttempts = 8, -- how many times to wait for another server to finish saving
+	LockWaitSeconds = 4,
+}
+
+-- To change what is saved: raise VERSION, then add a step here that turns the old version into
+-- the next one. Step 1 would turn version 1 into version 2.
+local migrations: { [number]: (data: any) -> () } = {}
+
+local Profiles = {}
+
+Profiles.Settings = settings
+
+local function newData(): Data
+	return { Version = VERSION, Coins = 0, Owned = {}, Equipped = {} }
+end
+
+-- Rebuilds saved data piece by piece, so anything damaged can't break the game.
+local function clean(saved: any): Data
+	local data = newData()
+	if type(saved) ~= "table" then
+		return data
+	end
+	for version = saved.Version or 1, VERSION - 1 do
+		migrations[version](saved)
+	end
+	local coins = saved.Coins
+	if type(coins) == "number" and coins == coins then
+		data.Coins = math.clamp(math.floor(coins), 0, MAX_COINS)
+	end
+	if type(saved.Owned) == "table" then
+		for id, isOwned in saved.Owned do
+			if type(id) == "string" and isOwned == true then
+				data.Owned[id] = true
+			end
+		end
+	end
+	if type(saved.Equipped) == "table" then
+		for slot, id in saved.Equipped do
+			if type(slot) == "string" and type(id) == "string" then
+				data.Equipped[slot] = id
+			end
+		end
+	end
+	return data
+end
+
+local function copyData(data: Data): Data
+	return {
+		Version = data.Version,
+		Coins = data.Coins,
+		Owned = table.clone(data.Owned),
+		Equipped = table.clone(data.Equipped),
+	}
+end
+
+local function getKey(userId: number): string
+	return `User_{userId}`
+end
+
+local function withRetries(action: () -> ()): (boolean, unknown)
+	local wait = settings.RetrySeconds
+	local lastError: unknown
+	for attempt = 1, settings.Attempts do
+		local ok, problem = pcall(action)
+		if ok then
+			return true, nil
+		end
+		lastError = problem
+		if attempt < settings.Attempts then
+			task.wait(wait)
+			wait *= 2
+		end
+	end
+	return false, lastError
+end
+
+-- The real data store, or nil if saving isn't possible here (Studio, before publishing).
+function Profiles.openStore(): Store?
+	if game.GameId == 0 then
+		return nil
+	end
+	local ok, store = pcall(function()
+		return DataStoreService:GetDataStore(STORE_NAME)
+	end)
+	return if ok then store :: any else nil
+end
+
+local function temporary(userId: number, session: string): Profile
+	return {
+		userId = userId,
+		data = newData(),
+		session = session,
+		canSave = false,
+		isBusy = false,
+	}
+end
+
+-- Claims and loads one player's save. Always returns something to play with; canSave says
+-- whether it is real.
+function Profiles.load(store: Store?, userId: number): Profile
+	local session = HttpService:GenerateGUID(false)
+	if not store then
+		return temporary(userId, session)
+	end
+
+	for attempt = 1, settings.LockAttempts do
+		local loaded: Data? = nil
+		local isLocked, isTooNew = false, false
+		local ok, problem = withRetries(function()
+			store:UpdateAsync(getKey(userId), function(saved: Saved?)
+				loaded, isLocked, isTooNew = nil, false, false
+				local lock = saved and saved.Lock
+				if
+					lock
+					and lock.Session ~= session
+					and os.time() - lock.At < settings.LockSeconds
+				then
+					isLocked = true
+					return nil -- change nothing
+				end
+				local old = saved and saved.Data
+				if type(old) == "table" and (tonumber(old.Version) or 1) > VERSION then
+					isTooNew = true -- saved by a newer version of the game
+					return nil
+				end
+				local data = clean(old)
+				loaded = data
+				return { Data = data, Lock = { Session = session, At = os.time() } }, { userId }
+			end)
+		end)
+		if loaded and ok then
+			return {
+				userId = userId,
+				data = copyData(loaded),
+				session = session,
+				canSave = true,
+				isBusy = false,
+			}
+		end
+		if not ok then
+			warn(`[Profiles] Could not load a save, so using temporary data: {problem}`)
+			break
+		end
+		if isTooNew then
+			warn("[Profiles] A save is from a newer version of the game, so it was left alone")
+			break
+		end
+		if isLocked and attempt < settings.LockAttempts then
+			task.wait(settings.LockWaitSeconds)
+		end
+	end
+	return temporary(userId, session)
+end
+
+-- Writes the profile. Set isLeaving for the last save, which lets another server take over.
+function Profiles.save(store: Store?, profile: Profile, isLeaving: boolean): boolean
+	if not store or not profile.canSave then
+		return false
+	end
+	-- One save at a time, so an old one can't land after a newer one.
+	while profile.isBusy do
+		task.wait()
+	end
+	if not profile.canSave then
+		return false
+	end
+	profile.isBusy = true
+	local hasLock = true
+	local ok, problem = withRetries(function()
+		store:UpdateAsync(getKey(profile.userId), function(saved: Saved?)
+			local lock = saved and saved.Lock
+			hasLock = lock ~= nil and lock.Session == profile.session
+			if not hasLock then
+				return nil -- another server owns this save now
+			end
+			local newLock = if isLeaving then nil else { Session = profile.session, At = os.time() }
+			return { Data = copyData(profile.data), Lock = newLock }, { profile.userId }
+		end)
+	end)
+	if not hasLock or (ok and isLeaving) then
+		profile.canSave = false
+	end
+	profile.isBusy = false
+	if not ok then
+		warn(`[Profiles] Could not save: {problem}`)
+	end
+	return ok and hasLock
+end
+
+return Profiles
