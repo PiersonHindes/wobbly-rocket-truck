@@ -16,7 +16,6 @@ export type Item = {
 	Colors: { Color3 }?,
 	Material: Enum.Material?,
 	Sound: number?, -- horns: a sound id from Roblox's own library
-	Pitch: number?,
 	Texture: string?, -- trails and smash effects
 }
 

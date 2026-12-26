@@ -127,9 +127,9 @@ function Sounds.horn(item: Items.Item, position: Vector3?)
 		return
 	end
 	if position then
-		playSpot(position, id, 0.6, item.Pitch or 1)
+		playSpot(position, id, 0.6, 1)
 	else
-		begin(screenPlayers[nextScreen], id, 0.6, item.Pitch or 1)
+		begin(screenPlayers[nextScreen], id, 0.6, 1)
 		nextScreen = nextScreen % #screenPlayers + 1
 	end
 end

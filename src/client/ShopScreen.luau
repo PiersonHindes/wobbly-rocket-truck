@@ -3,6 +3,7 @@
 -- shows whatever the server then writes on the player.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -377,7 +378,12 @@ function ShopScreen.start(gui: ScreenGui)
 			binding.KeyCode = key
 			binding.Parent = action
 		end
-		action.Pressed:Connect(onPress)
+		action.Pressed:Connect(function()
+			-- Not while someone is typing in the chat
+			if not UserInputService:GetFocusedTextBox() then
+				onPress()
+			end
+		end)
 		return action
 	end
 	local context = Instance.new("InputContext")

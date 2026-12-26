@@ -21,7 +21,8 @@ local FLAT = Vector3.new(1, 0, 1)
 local PROP_GAP = 4 -- fades scenery that comes this close to hiding you
 
 local faded: { [BasePart]: boolean } = {}
-local fadedProps: { [Props.Tall]: boolean } = {}
+-- Weak, so scenery from old maps can be cleaned up
+local fadedProps: { [Props.Tall]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 
 local function setFade(block: BasePart, amount: number)
 	block.LocalTransparencyModifier = amount
