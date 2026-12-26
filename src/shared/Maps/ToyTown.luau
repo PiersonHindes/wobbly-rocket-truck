@@ -26,7 +26,7 @@ local theme: Types.Theme = {
 	},
 	Length = NumberRange.new(2700, 3300),
 	Kinds = { "ToyHouse", "ToyHouse", "ToyGable", "ToyGable", "Shop", "Apartment" },
-	Gap = NumberRange.new(54, 88),
+	Gap = NumberRange.new(58, 90),
 	HotelGap = NumberRange.new(950, 1300),
 	GroundColor = rgb(122, 194, 96),
 	GroundMaterial = Enum.Material.Grass,

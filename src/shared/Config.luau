@@ -22,7 +22,7 @@ return {
 		ViewKick = 9, -- how much wider the view gets, in degrees, so it feels fast
 		Seconds = 2.5,
 		RechargeSeconds = 9,
-		PerBlock = 0.025, -- share of a full charge you gain for each block you smash
+		PerBlock = 0.021, -- share of a full charge you gain for each block you smash
 	},
 
 	Round = {
@@ -32,8 +32,12 @@ return {
 		FirstMap = "ToyTown", -- a new server starts here
 	},
 
-	-- More players get a harder map. Each player after the first adds this much.
 	Difficulty = {
+		-- For everyone. These two are the quickest way to make the whole game harder or easier.
+		Pace = 1.15, -- truck speed. Roads get longer to match, so races still last about a minute
+		Gaps = 0.8, -- space between buildings; lower = closer together
+
+		-- More players get a harder map. Each player after the first adds this much.
 		MostPlayers = 8,
 		CloserBuildings = 0.035, -- share taken off the gaps between buildings
 		TruckPace = 0.012, -- share added to the truck's speed

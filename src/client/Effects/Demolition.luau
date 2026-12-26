@@ -15,14 +15,14 @@ local NEAR = 130 -- this close, the camera feels it
 local FLOOR_DELAY = 0.05 -- seconds between floors, from the ground up
 local OUTWARDS = 2.7 -- how hard pieces fly away from the middle
 local FORWARDS = 0.75 -- and the way the building was hit
-local WAVE = TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local WAVE = TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 local FLASH = TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
 local random = Random.new()
 
 local Demolition = {}
 
--- A pale ring that races out along the ground.
+-- A faint ring that slips out along the ground. Kept subtle on purpose.
 local function showWave(position: Vector3, size: number)
 	local ring = Instance.new("Part")
 	ring.Name = "ShockWave"
@@ -34,12 +34,12 @@ local function showWave(position: Vector3, size: number)
 	ring.CastShadow = false
 	ring.Material = Enum.Material.Neon
 	ring.Color = Color3.fromRGB(255, 236, 200)
-	ring.Transparency = 0.2
-	ring.Size = Vector3.new(0.4, size * 0.6, size * 0.6)
+	ring.Transparency = 0.86
+	ring.Size = Vector3.new(0.2, size * 0.6, size * 0.6)
 	ring.CFrame = CFrame.new(position * FLAT + Vector3.new(0, 0.7, 0))
 		* CFrame.Angles(0, 0, math.pi / 2)
 	ring.Parent = Workspace
-	local goal = { Size = Vector3.new(0.4, size * 3.4, size * 3.4), Transparency = 1 }
+	local goal = { Size = Vector3.new(0.2, size * 1.7, size * 1.7), Transparency = 1 }
 	local tween = TweenService:Create(ring, WAVE, goal)
 	tween.Completed:Once(function()
 		ring:Destroy()

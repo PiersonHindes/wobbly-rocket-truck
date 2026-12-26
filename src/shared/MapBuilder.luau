@@ -136,7 +136,7 @@ local function placeBuildings(
 	local spots: { Types.BuildingSpot } = {}
 	local at, side = FIRST_BUILDING, 0
 	local lastKind = ""
-	local closer = 1 - extra * difficulty.CloserBuildings
+	local closer = difficulty.Gaps * (1 - extra * difficulty.CloserBuildings)
 	local nextHotel = FIRST_HOTEL + random:NextInteger(0, 250)
 	while at < finish - LAST_BUILDING_GAP do
 		if at >= nextHotel and at < finish - HOTEL_ROOM * 2 then
@@ -185,7 +185,7 @@ end
 function MapBuilder.build(theme: Theme, id: string, seed: number, players: number): Map
 	local extra = math.clamp(players, 1, difficulty.MostPlayers) - 1
 	-- A faster truck gets a longer road, so races still take about a minute.
-	local faster = 1 + extra * difficulty.TruckPace
+	local faster = difficulty.Pace * (1 + extra * difficulty.TruckPace)
 	local random = Random.new(seed)
 	local pieces = buildRoad(theme, random, faster)
 	local length = 0

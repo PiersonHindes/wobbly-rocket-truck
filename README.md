@@ -39,6 +39,8 @@ Edit scripts here, not in Studio: Rojo overwrites Studio's copy. The game builds
 ## How maps are made
 Every round gets a new map. `src/shared/MapBuilder.luau` joins short road pieces from a theme into one long road, then puts buildings and Puppy Hotels on it at random. It keeps things fair: the road can't cross itself, the first buildings are easy, two hard ones never come in a row, and a Puppy Hotel only ever blocks half the road. The truck's route (`src/shared/TruckPath.luau`) is random too, but always takes the free half.
 
+To make the whole game harder or easier, change `Pace` and `Gaps` under `Difficulty` in `Config.luau`.
+
 More players get a harder map: closer and tougher buildings, pairs side by side, and a slightly faster truck. Tune that under `Difficulty` in `Config.luau`.
 
 A map's id is its theme, a random number and the number of players, such as `BigCity#4821#3`. The same id always gives the same map, so the server only has to send that. Only the stretch near the players is built at any moment.
