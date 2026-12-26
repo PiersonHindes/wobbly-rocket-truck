@@ -27,8 +27,8 @@ local FLOWERS = {
 
 type Add = BuildingKinds.AddDetail
 
--- Buildings that still need details, and where they stand.
-local waiting: { [Model]: Vector3 } = {}
+-- Buildings that still need details.
+local waiting: { [Model]: boolean } = {}
 
 local BuildingView = {}
 
@@ -221,7 +221,7 @@ function BuildingView.start()
 	local folder = Workspace:WaitForChild("Buildings")
 	local function add(model: Instance)
 		if model:IsA("Model") then
-			waiting[model] = model:GetPivot().Position
+			waiting[model] = true
 		end
 	end
 	folder.ChildAdded:Connect(add)
@@ -241,8 +241,8 @@ function BuildingView.start()
 		local best: Model? = nil
 		local bestDistance = DETAIL_DISTANCE
 		local eye = camera.CFrame.Position
-		for model, position in waiting do
-			local distance = (position - eye).Magnitude
+		for model in waiting do
+			local distance = (model:GetPivot().Position - eye).Magnitude
 			if distance < bestDistance then
 				best, bestDistance = model, distance
 			end
