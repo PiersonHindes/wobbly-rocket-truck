@@ -8,8 +8,6 @@ local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Co
 
 local settings = Config.Truck
 
-local EASE_IN_STUDS = 40
-
 local TruckPath = {}
 
 TruckPath.LENGTH = settings.StartZ - settings.FinishZ
@@ -36,21 +34,54 @@ function TruckPath.getDistance(truck: Instance): number
 	return math.clamp(driven, 0, TruckPath.LENGTH)
 end
 
--- How far left or right of the middle the truck is. It eases in, so there is no sudden jerk.
-local function getSideways(distance: number): number
-	local weaving = distance - settings.StraightStart
-	local ease = math.clamp(weaving / EASE_IN_STUDS, 0, 1)
-	ease = ease * ease * (3 - 2 * ease)
-	return -settings.WeaveWidth * ease * math.sin(2 * math.pi * weaving / settings.WeaveLength)
+type Waypoint = { distance: number, sideways: number }
+
+-- The same seed always gives the same path, so the server and every device agree on it.
+local pathsBySeed: { [number]: { Waypoint } } = {}
+
+local function getWaypoints(seed: number): { Waypoint }
+	local existing = pathsBySeed[seed]
+	if existing then
+		return existing
+	end
+	local random = Random.new(seed)
+	local width = settings.WeaveWidth
+	local waypoints: { Waypoint } = { { distance = settings.StraightStart, sideways = 0 } }
+	local distance, sideways = settings.StraightStart, 0
+	while distance < TruckPath.LENGTH do
+		distance += random:NextNumber(settings.SwerveMin, settings.SwerveMax)
+		local nextSideways = random:NextNumber(-width, width)
+		while math.abs(nextSideways - sideways) < settings.SwerveChange do
+			nextSideways = random:NextNumber(-width, width)
+		end
+		sideways = nextSideways
+		table.insert(waypoints, { distance = distance, sideways = sideways })
+	end
+	pathsBySeed[seed] = waypoints
+	return waypoints
 end
 
-function TruckPath.getCFrame(distance: number): CFrame
-	local function pointAt(d: number): Vector3
-		return Vector3.new(getSideways(d), 0, settings.StartZ - d)
+-- How far left or right of the middle the truck is, gliding from one waypoint to the next.
+local function getSideways(seed: number, distance: number): number
+	local waypoints = getWaypoints(seed)
+	for index = 2, #waypoints do
+		local from, to = waypoints[index - 1], waypoints[index]
+		if distance <= to.distance then
+			local t = math.clamp((distance - from.distance) / (to.distance - from.distance), 0, 1)
+			return from.sideways + (to.sideways - from.sideways) * t * t * (3 - 2 * t)
+		end
 	end
-	local direction = pointAt(distance + 1) - pointAt(distance - 1)
+	return waypoints[#waypoints].sideways
+end
+
+function TruckPath.getCFrame(truck: Instance, distance: number): CFrame
+	local attribute = truck:GetAttribute("PathSeed")
+	local seed = if type(attribute) == "number" then attribute else 0
+	local function pointAt(d: number): Vector3
+		return Vector3.new(getSideways(seed, d), 0, settings.StartZ - d)
+	end
 	local position = pointAt(distance)
-	return CFrame.lookAt(position, position + direction)
+	return CFrame.lookAt(position, position + pointAt(distance + 1) - pointAt(distance - 1))
 end
 
 return TruckPath

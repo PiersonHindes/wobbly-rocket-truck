@@ -11,7 +11,15 @@ local Smashing = require(script.Parent:WaitForChild("Smashing"))
 local settings = Config.Bulldozer
 local turnSpeed = math.rad(settings.TurnSpeed)
 
+local currentSeat: VehicleSeat? = nil
+
 local Driving = {}
+
+-- The bulldozer you are driving, or nil if you are on foot.
+function Driving.getChassis(): BasePart?
+	local chassis = currentSeat and currentSeat.AssemblyRootPart
+	return if chassis and chassis.Name == "Chassis" then chassis else nil
+end
 
 -- A thumbstick pushed diagonally only reaches about 0.7 each way, but W + D gives a full 1 and 1.
 -- This stretches the stick so phone players can also turn at full speed.
@@ -50,7 +58,6 @@ local function setSpeeds(seat: VehicleSeat, throttle: number, steer: number)
 end
 
 function Driving.start()
-	local currentSeat: VehicleSeat? = nil
 	local currentSteer = 0
 
 	RunService.PreSimulation:Connect(function(deltaTime)
@@ -67,8 +74,8 @@ function Driving.start()
 			local throttle, steer = readControls(seat)
 			currentSteer = easeSteer(currentSteer, steer, deltaTime)
 			setSpeeds(seat, throttle, currentSteer)
-			local chassis = seat.AssemblyRootPart
-			if chassis and chassis.Name == "Chassis" then
+			local chassis = Driving.getChassis()
+			if chassis then
 				Smashing.step(chassis, deltaTime)
 			end
 		else

@@ -15,12 +15,15 @@ local settings = Config.Truck
 local HIT_SIZE = Vector3.new(6.4, 7, 21)
 local HIT_CENTER = CFrame.new(0, 4, 0)
 
+local random = Random.new()
+
 local Truck = {}
 
 -- Drives the truck down the street once. Returns true if it made it.
 function Truck.run(): boolean
 	local truck = TruckModel.build()
-	truck:PivotTo(TruckPath.getCFrame(0))
+	truck:SetAttribute("PathSeed", random:NextInteger(1, 1000000))
+	truck:PivotTo(TruckPath.getCFrame(truck, 0))
 	truck:SetAttribute("Hearts", settings.Hearts)
 	truck:SetAttribute("StartTime", Workspace:GetServerTimeNow() + settings.StartDelay)
 	truck.Parent = Workspace
@@ -29,7 +32,7 @@ function Truck.run(): boolean
 	while true do
 		RunService.Heartbeat:Wait()
 		local distance = TruckPath.getDistance(truck)
-		local hits = Buildings.crush(TruckPath.getCFrame(distance) * HIT_CENTER, HIT_SIZE)
+		local hits = Buildings.crush(TruckPath.getCFrame(truck, distance) * HIT_CENTER, HIT_SIZE)
 		if hits > 0 then
 			hearts = math.max(0, hearts - hits)
 			truck:SetAttribute("Hearts", hearts)

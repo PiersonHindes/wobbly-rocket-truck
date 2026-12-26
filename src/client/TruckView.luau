@@ -58,7 +58,7 @@ local function watchTruck(truck: Model)
 		local distance = TruckPath.getDistance(truck)
 		local isMoving = TruckPath.getCountdown(truck) == 0 and not truck:GetAttribute("Result")
 		local tilt = if isMoving then math.sin(distance * 0.6) * WOBBLE_DEGREES else 0
-		truck:PivotTo(TruckPath.getCFrame(distance) * CFrame.Angles(0, 0, math.rad(tilt)))
+		truck:PivotTo(TruckPath.getCFrame(truck, distance) * CFrame.Angles(0, 0, math.rad(tilt)))
 
 		local text = getSignText(truck)
 		if label.Text ~= text then

@@ -12,25 +12,27 @@ return {
 
 	-- Speeds are in studs per second. A walking player does 16.
 	Bulldozer = {
-		ForwardSpeed = 32,
-		ReverseSpeed = 20,
-		TurnSpeed = 110, -- degrees per second
-		TurnEaseIn = 0.4, -- seconds of holding to reach full turning; higher = gentler taps
+		ForwardSpeed = 40,
+		ReverseSpeed = 25,
+		TurnSpeed = 145, -- degrees per second
+		TurnEaseIn = 0.22, -- seconds of holding to reach full turning; higher = gentler taps
 		TurnEaseOut = 0.12, -- seconds to straighten up after letting go
-		Acceleration = 45, -- how quickly it reaches top speed, and brakes
-		SideGrip = 120, -- higher = less sliding sideways in turns
+		Acceleration = 65, -- how quickly it reaches top speed, and brakes
+		SideGrip = 170, -- higher = less sliding sideways in turns
 		TurnPower = 900, -- higher = turns start and stop more sharply
 	},
 
 	Truck = {
-		Speed = 30, -- studs per second
-		StartDelay = 10, -- seconds before it sets off
+		Speed = 38, -- studs per second
+		StartDelay = 4, -- seconds between a player being ready and the truck setting off
 		Hearts = 3, -- it loses one for each building it hits
 		StartZ = 232,
 		FinishZ = -210,
-		WeaveWidth = 12, -- how far it swerves to each side
-		WeaveLength = 150, -- studs driven for one full left-and-right swerve
-		StraightStart = 50, -- drives straight this far first, past the parked bulldozers
+		WeaveWidth = 14, -- the furthest it swerves to each side
+		SwerveMin = 45, -- each swerve takes a random distance between these two
+		SwerveMax = 85,
+		SwerveChange = 10, -- and always moves at least this far sideways
+		StraightStart = 55, -- drives straight this far first, past the parked bulldozers
 	},
 
 	-- What the server allows before it puts a bulldozer back.
@@ -40,6 +42,14 @@ return {
 		MaxHeight = 25,
 		MinHeight = -10,
 		FlippedSeconds = 2,
+	},
+
+	Camera = {
+		Distance = 62, -- how far behind the bulldozer
+		Height = 44,
+		LookAhead = 6, -- aims this far in front of the bulldozer
+		SwingSpeed = 5, -- higher = swings round behind you faster
+		BlockerFade = 0.75, -- how see-through a building in the way becomes
 	},
 
 	Smashing = {

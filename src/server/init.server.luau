@@ -34,7 +34,19 @@ Bulldozers.start()
 print(`[Server] {Config.GameName} is running`)
 
 -- One truck run for now. Repeating rounds come later.
-if #Players:GetPlayers() == 0 then
-	Players.PlayerAdded:Wait()
+-- The truck waits until someone has finished loading and is in their bulldozer.
+local function isAnyoneReady(): boolean
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		if player.Presence == Enum.PlayerPresence.Connected and humanoid and humanoid.SeatPart then
+			return true
+		end
+	end
+	return false
+end
+
+while not isAnyoneReady() do
+	task.wait(0.2)
 end
 Truck.run()
