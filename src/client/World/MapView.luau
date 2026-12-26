@@ -6,6 +6,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local BuildingKinds = require(Shared:WaitForChild("BuildingKinds"))
 local Maps = require(Shared:WaitForChild("Maps"))
 local Mood = require(script.Parent:WaitForChild("Mood"))
 local Props = require(script.Parent:WaitForChild("Props"))
@@ -137,19 +138,7 @@ local function buildFinishArch(map: Maps.Map, parent: Instance)
 			paint(parent, "Check", Vector3.new(width, 1.5, 1.4), spot, color)
 		end
 	end
-	local gui = Instance.new("SurfaceGui")
-	gui.Face = Enum.NormalId.Back
-	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = 14
-	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.FredokaOne
-	label.Text = "FINISH"
-	label.TextColor3 = Color3.fromRGB(255, 214, 80)
-	label.TextScaled = true
-	label.Parent = gui
-	gui.Parent = banner
+	BuildingKinds.write(banner, Enum.NormalId.Back, "FINISH", Color3.fromRGB(255, 214, 80))
 end
 
 local function paintRoad(map: Maps.Map, parent: Instance, from: number, to: number)
@@ -184,16 +173,27 @@ local function isOnSide(rule: Types.SceneryRule, index: number, side: number): b
 	return (sides == "Left") == (side == -1)
 end
 
+-- Answers for this map, because every tree beside a side street asks again.
+local roomAnswers: { [string]: boolean } = {}
+
 -- Whether a side street has the space to run its whole length without meeting the road again.
 local function hasRoom(map: Maps.Map, distance: number, side: number, length: number): boolean
+	local key = `{distance} {side}`
+	local known = roomAnswers[key]
+	if known ~= nil then
+		return known
+	end
+	local answer = true
 	local edge = map.Road.Width / 2 + map.Road.PavementWidth
 	for out = edge + 40, edge + length + 40, 40 do
 		local _, away = Road.getNearest(map, Road.getCFrame(map, distance, side * out).Position)
 		if away < math.min(out - 14, 110) then
-			return false
+			answer = false
+			break
 		end
 	end
-	return true
+	roomAnswers[key] = answer
+	return answer
 end
 
 local function isBySideStreet(map: Maps.Map, distance: number, side: number): boolean
@@ -400,6 +400,7 @@ local function show(map: Maps.Map)
 		folder:Destroy()
 	end
 	table.clear(chunks)
+	table.clear(roomAnswers)
 	table.clear(tallProps)
 	local created = Instance.new("Folder")
 	created.Name = "Map"

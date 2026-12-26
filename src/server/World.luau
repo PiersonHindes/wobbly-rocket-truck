@@ -1,6 +1,6 @@
 --!strict
 -- Looks after the ground, the parking spaces and which map is being played.
--- The road and scenery are only for show, so each device draws them (see src/client/MapView.luau).
+-- The road and scenery are only for show, so each device draws them (see src/client/World/MapView.luau).
 local PhysicsService = game:GetService("PhysicsService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")

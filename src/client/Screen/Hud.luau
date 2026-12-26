@@ -10,10 +10,11 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Effects = require(script.Parent:WaitForChild("Effects"))
+local Attributes = require(Shared:WaitForChild("Attributes"))
+local Particles = require(script.Parent.Parent:WaitForChild("Effects"):WaitForChild("Particles"))
 local Maps = require(Shared:WaitForChild("Maps"))
 local Road = require(Shared:WaitForChild("Road"))
-local Sounds = require(script.Parent:WaitForChild("Sounds"))
+local Sounds = require(script.Parent.Parent:WaitForChild("Effects"):WaitForChild("Sounds"))
 local TruckPath = require(Shared:WaitForChild("TruckPath"))
 local Trucks = require(Shared:WaitForChild("Trucks"))
 local Ui = require(script.Parent:WaitForChild("Ui"))
@@ -39,11 +40,6 @@ local EARNINGS = {
 local player = Players.LocalPlayer
 
 local Hud = {}
-
-local function getNumber(object: Instance, name: string): number
-	local value = object:GetAttribute(name)
-	return if type(value) == "number" then value else 0
-end
 
 local function buildTop(gui: ScreenGui)
 	local top = Instance.new("Frame")
@@ -263,11 +259,11 @@ function Hud.start(gui: ScreenGui, getChassis: () -> BasePart?)
 		end
 		ui.message.TextColor3 = Ui.RED
 		Ui.pop(ui.messageScale, 1.5)
-		Effects.shake(0.75)
+		Particles.shake(0.75)
 	end
 
 	local function showTruck(truck: Instance?)
-		local hearts = if truck then getNumber(truck, "Hearts") else 0
+		local hearts = if truck then Attributes.getNumber(truck, "Hearts") else 0
 		if truck ~= lastTruck then
 			lastTruck, lastHearts = truck, hearts
 			hurtUntil = 0
@@ -389,7 +385,7 @@ function Hud.start(gui: ScreenGui, getChassis: () -> BasePart?)
 		-- Only worth saying when there is someone to compare with.
 		local name = status:GetAttribute("BestName")
 		ui.best.Text = if #Players:GetPlayers() > 1 and name ~= ""
-			then `Top smasher: {name} with {getNumber(status, "BestScore")}`
+			then `Top smasher: {name} with {Attributes.getNumber(status, "BestScore")}`
 			else ""
 		Ui.pop(ui.cardScale, 0.5)
 	end
@@ -411,11 +407,11 @@ function Hud.start(gui: ScreenGui, getChassis: () -> BasePart?)
 			return
 		end
 		for key, label in ui.amounts do
-			Ui.setText(label, `+{getNumber(player, `Earned{key}`)}`)
+			Ui.setText(label, `+{Attributes.getNumber(player, `Earned{key}`)}`)
 		end
 		-- Count up to the total, then finish with a jingle.
 		local share = math.clamp((os.clock() - resultAt) / COUNT_UP_SECONDS, 0, 1)
-		local total = getNumber(player, "EarnedTotal")
+		local total = Attributes.getNumber(player, "EarnedTotal")
 		local isLast = share == 1
 		if Ui.setText(ui.total, `💰 +{math.floor(total * share)}`) and isLast and total > 0 then
 			Ui.pop(ui.totalScale, 1.3)

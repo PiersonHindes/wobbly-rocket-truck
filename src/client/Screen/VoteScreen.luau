@@ -6,7 +6,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Maps = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Maps"))
-local Sounds = require(script.Parent:WaitForChild("Sounds"))
+local Sounds = require(script.Parent.Parent:WaitForChild("Effects"):WaitForChild("Sounds"))
 local Ui = require(script.Parent:WaitForChild("Ui"))
 
 local CHOICES = 3

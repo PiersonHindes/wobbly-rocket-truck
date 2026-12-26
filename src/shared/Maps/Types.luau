@@ -31,7 +31,7 @@ export type BuildingSpot = {
 	Style: number?,
 }
 
--- Repeats one prop from src/client/Props.luau all along the road.
+-- Repeats one prop from src/client/World/Props.luau all along the road.
 export type SceneryRule = {
 	Prop: string,
 	Every: number, -- studs between them

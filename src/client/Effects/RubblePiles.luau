@@ -30,14 +30,14 @@ local folder: Folder? = nil
 local spare: { Part } = {}
 local piles: { [Instance]: Pile } = {}
 
-local Piles = {}
+local RubblePiles = {}
 
 local function takePart(): Part?
 	return table.remove(spare)
 end
 
 -- Leaves a pile the size of this building, in its colours.
-function Piles.add(building: Model)
+function RubblePiles.add(building: Model)
 	task.wait(APPEAR_SECONDS)
 	if not building.Parent or piles[building] or not folder then
 		return
@@ -102,7 +102,7 @@ function Piles.add(building: Model)
 	}
 end
 
-function Piles.remove(building: Instance)
+function RubblePiles.remove(building: Instance)
 	local pile = piles[building]
 	if pile then
 		piles[building] = nil
@@ -128,14 +128,14 @@ local function find(position: Vector3): (Pile?, number)
 	return nil, 0
 end
 
-function Piles.getHeight(position: Vector3): number
+function RubblePiles.getHeight(position: Vector3): number
 	local _, height = find(position)
 	return height
 end
 
 -- Something heavy is on this spot. It can flatten the pile as far as most, from 0 to 1.
 -- Returns whether it is still crunching.
-function Piles.press(position: Vector3, deltaTime: number, most: number): boolean
+function RubblePiles.press(position: Vector3, deltaTime: number, most: number): boolean
 	local pile = find(position)
 	if not pile or pile.flat >= most then
 		return false
@@ -154,7 +154,7 @@ function Piles.press(position: Vector3, deltaTime: number, most: number): boolea
 	return true
 end
 
-function Piles.start()
+function RubblePiles.start()
 	local created = Instance.new("Folder")
 	created.Name = "RubblePiles"
 	created.Parent = Workspace
@@ -172,4 +172,4 @@ function Piles.start()
 	end
 end
 
-return Piles
+return RubblePiles

@@ -6,22 +6,17 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Bulldozers = require(script.Parent.Bulldozers)
 local Config = require(ReplicatedStorage.Shared.Config)
+local Scores = require(script.Parent.Scores)
 local Wallets = require(script.Parent.Wallets)
 
 local settings = Config.Coins
 
 local Rewards = {}
 
-local function getSmashed(player: Player): number
-	local leaderstats = player:FindFirstChild("leaderstats")
-	local smashed = leaderstats and leaderstats:FindFirstChild("Smashed")
-	return if smashed and smashed:IsA("IntValue") then smashed.Value else 0
-end
-
 function Rewards.give(won: boolean, heartsLeft: number)
 	local teamSmashed = 0
 	for _, player in Players:GetPlayers() do
-		teamSmashed += getSmashed(player)
+		teamSmashed += Scores.get(player)
 	end
 
 	for _, player in Players:GetPlayers() do
@@ -29,7 +24,7 @@ function Rewards.give(won: boolean, heartsLeft: number)
 		-- sat still the whole time doesn't.
 		local helped = Bulldozers.getDriven(player) >= settings.HelpDistance
 		local parts = {
-			Smash = getSmashed(player) // settings.BlocksPerCoin,
+			Smash = Scores.get(player) // settings.BlocksPerCoin,
 			Team = if helped
 				then math.min(teamSmashed // settings.TeamBlocksPerCoin, settings.MostTeamCoins)
 				else 0,

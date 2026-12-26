@@ -4,11 +4,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
-local Effects = require(script.Parent:WaitForChild("Effects"))
-local Mood = require(script.Parent:WaitForChild("Mood"))
-local Piles = require(script.Parent:WaitForChild("Piles"))
-local Rubble = require(script.Parent:WaitForChild("Rubble"))
-local Sounds = require(script.Parent:WaitForChild("Sounds"))
+local Particles = require(script.Parent.Parent:WaitForChild("Effects"):WaitForChild("Particles"))
+local Mood = require(script.Parent.Parent:WaitForChild("World"):WaitForChild("Mood"))
+local RubblePiles =
+	require(script.Parent.Parent:WaitForChild("Effects"):WaitForChild("RubblePiles"))
+local Rubble = require(script.Parent.Parent:WaitForChild("Effects"):WaitForChild("Rubble"))
+local Sounds = require(script.Parent.Parent:WaitForChild("Effects"):WaitForChild("Sounds"))
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Maps = require(Shared:WaitForChild("Maps"))
 local TruckPath = require(Shared:WaitForChild("TruckPath"))
@@ -46,8 +47,8 @@ end
 
 local function blowUp(truck: Model)
 	local position = truck:GetPivot().Position + Vector3.new(0, 5, 0)
-	Effects.boom(position)
-	Effects.shake(1)
+	Particles.boom(position)
+	Particles.shake(1)
 	Sounds.play("Boom")
 
 	for _, part in truck:GetDescendants() do
@@ -76,7 +77,7 @@ local function celebrate(truck: Model)
 	local base = truck:GetPivot()
 	for index, color in CONFETTI do
 		local side = if index % 2 == 0 then -22 else 22
-		Effects.confetti((base * CFrame.new(side, 8, -8)).Position, color)
+		Particles.confetti((base * CFrame.new(side, 8, -8)).Position, color)
 		task.wait(0.35)
 		if not truck.Parent then
 			return
@@ -105,17 +106,17 @@ local function watchTruck(truck: Model)
 		}
 		local heights: { number } = {}
 		for index, wheel in wheels do
-			heights[index] = Piles.getHeight(wheel) * BUMP_HEIGHT
+			heights[index] = RubblePiles.getHeight(wheel) * BUMP_HEIGHT
 		end
 		if isMoving then
 			local isCrunching = false
 			for index = 1, 2 do
-				isCrunching = Piles.press(wheels[index], deltaTime * 0.35, 1) or isCrunching
+				isCrunching = RubblePiles.press(wheels[index], deltaTime * 0.35, 1) or isCrunching
 			end
 			if isCrunching and os.clock() - lastCrunch > CRUNCH_SECONDS then
 				lastCrunch = os.clock()
 				local nose = path * Vector3.new(0, 1, -axle)
-				Effects.thud(nose)
+				Particles.thud(nose)
 				Sounds.playAt("Crunch", nose)
 				Rubble.kick(nose, 9, path.LookVector * 26)
 			end
@@ -133,7 +134,7 @@ local function watchTruck(truck: Model)
 
 	for _, part in truck:GetChildren() do
 		if part.Name == "Fizz" and part:IsA("BasePart") then
-			Effects.addFizz(part)
+			Particles.addFizz(part)
 		end
 	end
 	local body = truck:WaitForChild("Base") :: BasePart

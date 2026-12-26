@@ -6,11 +6,12 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
+local Attributes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Attributes"))
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
-local Combo = require(script.Parent:WaitForChild("Combo"))
-local Effects = require(script.Parent:WaitForChild("Effects"))
+local Combo = require(script.Parent.Parent:WaitForChild("Screen"):WaitForChild("Combo"))
+local Particles = require(script.Parent:WaitForChild("Particles"))
 local Items = require(ReplicatedStorage.Shared:WaitForChild("Items"))
-local Piles = require(script.Parent:WaitForChild("Piles"))
+local RubblePiles = require(script.Parent:WaitForChild("RubblePiles"))
 local Rubble = require(script.Parent:WaitForChild("Rubble"))
 local SmashZone = require(ReplicatedStorage.Shared:WaitForChild("SmashZone"))
 local Sounds = require(script.Parent:WaitForChild("Sounds"))
@@ -69,7 +70,7 @@ end
 local function shakeNear(position: Vector3, amount: number)
 	local camera = Workspace.CurrentCamera
 	if camera and (camera.Focus.Position - position).Magnitude < SHAKE_RANGE then
-		Effects.shake(amount)
+		Particles.shake(amount)
 	end
 end
 
@@ -78,7 +79,7 @@ local function showBreak(block: BasePart, push: Vector3, player: Player?)
 	-- The free dust, if the truck did it.
 	local item = if player then Items.getEquipped(player, "Smash") else Items.find("DustSmash")
 	if item then
-		Effects.smash(block.Position, item)
+		Particles.smash(block.Position, item)
 	end
 	if block:FindFirstChild("Window") then
 		Sounds.playAt("Glass", block.Position)
@@ -107,10 +108,10 @@ local function watchBuilding(building: Instance)
 	building:GetAttributeChangedSignal("Collapsing"):Connect(function()
 		hotels[building] = nil
 		local position = building:GetBoundingBox().Position
-		Effects.collapse(position * FLAT + Vector3.new(0, 4, 0))
+		Particles.collapse(position * FLAT + Vector3.new(0, 4, 0))
 		Sounds.playAt("Collapse", position)
 		shakeNear(position, COLLAPSE_SHAKE)
-		Piles.add(building)
+		RubblePiles.add(building)
 	end)
 end
 
@@ -145,21 +146,16 @@ local function guessBroken(block: BasePart, push: Vector3)
 	end)
 end
 
-local function getNumber(block: BasePart, name: string, default: number): number
-	local value = block:GetAttribute(name)
-	return if type(value) == "number" then value else default
-end
-
 -- A tough block that took a hit but is still standing: darker, with a few chips flying off.
 local function showCrack(block: BasePart, push: Vector3)
-	block.Color = block.Color:Lerp(CRACKED, 0.7 / getNumber(block, "Strength", 2))
+	block.Color = block.Color:Lerp(CRACKED, 0.7 / Attributes.getNumber(block, "Strength", 2))
 	Rubble.chip(block, push)
 	Sounds.playAt("Crack", block.Position)
 end
 
 -- Works out whether this hit breaks the block, in the same way as the server.
 local function hit(block: BasePart, push: Vector3, power: number): boolean
-	local strength = getNumber(block, "Strength", 1)
+	local strength = Attributes.getNumber(block, "Strength", 1)
 	if strength <= 1 then
 		guessBroken(block, push)
 		return true
@@ -174,13 +170,13 @@ local function hit(block: BasePart, push: Vector3, power: number): boolean
 	end
 	hits.at = os.clock()
 	-- Friends may have hit it as well.
-	hits.damage = math.max(hits.damage, getNumber(block, "Damage", 0)) + power
+	hits.damage = math.max(hits.damage, Attributes.getNumber(block, "Damage", 0)) + power
 	if hits.damage >= strength then
 		guessBroken(block, push)
 		return true
 	end
 	showCrack(block, push)
-	Effects.shake(SMASH_SHAKE)
+	Particles.shake(SMASH_SHAKE)
 	return false
 end
 
@@ -269,7 +265,7 @@ function Smashing.step(
 			broken += 1
 		elseif not isHotel then
 			buckle(block, velocity * deltaTime)
-			local isSteel = getNumber(block, "Strength", 1) >= 3
+			local isSteel = Attributes.getNumber(block, "Strength", 1) >= 3
 			limit =
 				math.min(limit, if isSteel then settings.SuperToughCrawl else settings.ToughCrawl)
 		end
@@ -278,7 +274,7 @@ function Smashing.step(
 
 	if broken > 0 then
 		Sounds.playAt("Crash", chassis.Position)
-		Effects.shake(SMASH_SHAKE)
+		Particles.shake(SMASH_SHAKE)
 	end
 	-- Every block adds weight, which fades again. A boost ploughs on through most of it.
 	load = math.clamp(load + broken * settings.LoadPerBlock, 0, settings.MostLoad)
@@ -290,9 +286,9 @@ function Smashing.step(
 end
 
 function Smashing.start()
-	Piles.start()
+	RubblePiles.start()
 	Rubble.start(function(position)
-		Effects.thud(position)
+		Particles.thud(position)
 		Sounds.playAt("Thud", position)
 		shakeNear(position, THUD_SHAKE)
 	end)
@@ -303,7 +299,7 @@ function Smashing.start()
 	end
 	buildings.ChildRemoved:Connect(function(building)
 		hotels[building] = nil
-		Piles.remove(building)
+		RubblePiles.remove(building)
 	end)
 	CollectionService:GetInstanceRemovedSignal(SmashZone.BLOCK_TAG):Connect(function(block)
 		buckling[block :: BasePart] = nil

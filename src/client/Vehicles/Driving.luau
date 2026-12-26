@@ -7,7 +7,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
-local Smashing = require(script.Parent:WaitForChild("Smashing"))
+local Smashing = require(script.Parent.Parent:WaitForChild("Effects"):WaitForChild("Smashing"))
 
 local settings = Config.Bulldozer
 local turnSpeed = math.rad(settings.TurnSpeed)

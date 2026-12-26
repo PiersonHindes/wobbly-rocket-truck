@@ -2,7 +2,7 @@
 -- Makes the smashable buildings and decides which blocks break.
 -- Broken blocks are hidden, not deleted. The "Broken" attribute tells every device to show rubble.
 -- What each kind is made of is in src/shared/BuildingKinds.luau, and where they stand is in the map.
--- Each device adds the windows, doors and signs itself (see src/client/BuildingView.luau).
+-- Each device adds the windows, doors and signs itself (see src/client/World/BuildingView.luau).
 local PhysicsService = game:GetService("PhysicsService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -12,6 +12,7 @@ local BuildingKinds = require(ReplicatedStorage.Shared.BuildingKinds)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Maps = require(ReplicatedStorage.Shared.Maps)
 local Road = require(ReplicatedStorage.Shared.Road)
+local Scores = require(script.Parent.Scores)
 local SmashZone = require(ReplicatedStorage.Shared.SmashZone)
 
 type Building = {
@@ -56,18 +57,6 @@ crushParams.FilterType = Enum.RaycastFilterType.Include
 
 local Buildings = {}
 
--- No player means the truck did it, and nobody scores.
-local function addScore(player: Player?)
-	if not isScoring then
-		return
-	end
-	local leaderstats = player and player:FindFirstChild("leaderstats")
-	local smashed = leaderstats and leaderstats:FindFirstChild("Smashed")
-	if smashed and smashed:IsA("IntValue") then
-		smashed.Value += 1
-	end
-end
-
 local function isBroken(block: BasePart): boolean
 	return block:GetAttribute("Broken") == true
 end
@@ -104,8 +93,10 @@ function breakBlock(block: BasePart, player: Player?)
 	SmashZone.setBlockVisible(block, false)
 	local building = info.building
 	if not building.isProtected then
-		addScore(player)
-		if player then
+		if player then -- nobody scores for what the truck knocks down
+			if isScoring then
+				Scores.add(player)
+			end
 			Boosts.add(player, Config.Boost.PerBlock)
 		end
 	end

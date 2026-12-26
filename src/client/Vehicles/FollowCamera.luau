@@ -8,9 +8,9 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
-local Effects = require(script.Parent:WaitForChild("Effects"))
-local MapView = require(script.Parent:WaitForChild("MapView"))
-local Props = require(script.Parent:WaitForChild("Props"))
+local Particles = require(script.Parent.Parent:WaitForChild("Effects"):WaitForChild("Particles"))
+local MapView = require(script.Parent.Parent:WaitForChild("World"):WaitForChild("MapView"))
+local Props = require(script.Parent.Parent:WaitForChild("World"):WaitForChild("Props"))
 local SmashZone = require(Shared:WaitForChild("SmashZone"))
 
 local settings = Config.Camera
@@ -19,6 +19,7 @@ local FollowCamera = {}
 
 local NORMAL_VIEW = 70 -- degrees
 local FLAT = Vector3.new(1, 0, 1)
+local FADE_SECONDS = 0.05 -- how often to look for scenery in the way
 local PROP_GAP = 4 -- fades scenery that comes this close to hiding you
 
 local faded: { [BasePart]: boolean } = {}
@@ -93,7 +94,7 @@ end
 
 -- getChassis returns the bulldozer you are driving, or nil. isBoosting widens the view a little.
 function FollowCamera.start(getChassis: () -> BasePart?, isBoosting: () -> boolean)
-	local kick = 0
+	local kick, lastFade = 0, 0
 	local heading: number? = nil
 
 	RunService:BindToRenderStep(
@@ -127,13 +128,16 @@ function FollowCamera.start(getChassis: () -> BasePart?, isBoosting: () -> boole
 			local eye = base * Vector3.new(0, settings.Height, settings.Distance)
 			local focus = base * Vector3.new(0, 0, -settings.LookAhead)
 			camera.CameraType = Enum.CameraType.Scriptable
-			camera.CFrame = CFrame.lookAt(eye, focus) * Effects.getShake(deltaTime)
+			camera.CFrame = CFrame.lookAt(eye, focus) * Particles.getShake(deltaTime)
 			camera.Focus = chassis.CFrame
 			local goalKick = if isBoosting() then Config.Boost.ViewKick else 0
 			kick += (goalKick - kick) * (1 - math.exp(-6 * deltaTime))
 			camera.FieldOfView = NORMAL_VIEW + kick
 			fadeBlockers(camera, chassis.Position)
-			fadeProps(eye, chassis.Position)
+			if os.clock() - lastFade > FADE_SECONDS then
+				lastFade = os.clock()
+				fadeProps(eye, chassis.Position)
+			end
 		end
 	)
 end

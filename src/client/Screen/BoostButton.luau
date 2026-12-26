@@ -7,7 +7,8 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
-local Sounds = require(script.Parent:WaitForChild("Sounds"))
+local Attributes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Attributes"))
+local Sounds = require(script.Parent.Parent:WaitForChild("Effects"):WaitForChild("Sounds"))
 local Ui = require(script.Parent:WaitForChild("Ui"))
 
 local FILL = TweenInfo.new(0.2, Enum.EasingStyle.Linear)
@@ -18,16 +19,11 @@ local player = Players.LocalPlayer
 
 local BoostButton = {}
 
-local function getNumber(name: string): number
-	local value = player:GetAttribute(name)
-	return if type(value) == "number" then value else 0
-end
-
 function BoostButton.start(gui: ScreenGui)
 	local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Boost") :: RemoteEvent
 
 	local function press()
-		if getNumber("BoostCharge") >= 1 then
+		if Attributes.getNumber(player, "BoostCharge") >= 1 then
 			remote:FireServer()
 		end
 	end
@@ -97,9 +93,9 @@ function BoostButton.start(gui: ScreenGui)
 	local wasReady = true
 	local lastShown = -1
 	RunService.PreRender:Connect(function()
-		local left = getNumber("BoostUntil") - Workspace:GetServerTimeNow()
+		local left = Attributes.getNumber(player, "BoostUntil") - Workspace:GetServerTimeNow()
 		local isBoosting = left > 0
-		local charge = getNumber("BoostCharge")
+		local charge = Attributes.getNumber(player, "BoostCharge")
 		local isReady = charge >= 1 and not isBoosting
 		if charge ~= lastShown then
 			lastShown = charge

@@ -6,10 +6,11 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
-local Effects = require(script.Parent:WaitForChild("Effects"))
+local Particles = require(script.Parent.Parent:WaitForChild("Effects"):WaitForChild("Particles"))
 local Items = require(Shared:WaitForChild("Items"))
-local Piles = require(script.Parent:WaitForChild("Piles"))
-local Sounds = require(script.Parent:WaitForChild("Sounds"))
+local RubblePiles =
+	require(script.Parent.Parent:WaitForChild("Effects"):WaitForChild("RubblePiles"))
+local Sounds = require(script.Parent.Parent:WaitForChild("Effects"):WaitForChild("Sounds"))
 
 local TRAIL_RATE = 14 -- puffs a second from each track, at top speed
 local OTHERS_VOLUME = 0.45 -- friends' engines are quieter than yours
@@ -44,9 +45,9 @@ local function add(model: Instance)
 			chassis = chassis,
 			owner = getOwner(model),
 			engine = Sounds.loop("Engine", chassis),
-			trail = Effects.addTrail(chassis),
+			trail = Particles.addTrail(chassis),
 			trailId = "",
-			flames = Effects.addFlames(chassis),
+			flames = Particles.addFlames(chassis),
 		}
 	end
 end
@@ -69,10 +70,10 @@ local function update(view: View)
 		local item = Items.getEquipped(view.owner, "Trail")
 		if item.Id ~= view.trailId then
 			view.trailId = item.Id
-			Effects.styleTrail(view.trail, item)
+			Particles.styleTrail(view.trail, item)
 		end
 	end
-	if share > 0.1 and Piles.press(view.chassis.Position, UPDATE_SECONDS, FLATTEN_MOST) then
+	if share > 0.1 and RubblePiles.press(view.chassis.Position, UPDATE_SECONDS, FLATTEN_MOST) then
 		Sounds.playAt("Crunch", view.chassis.Position)
 	end
 	for _, emitter in view.trail do

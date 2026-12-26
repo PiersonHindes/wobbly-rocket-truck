@@ -1,4 +1,4 @@
-# Wobbly rocket truck
+# Wobbly Rocket Truck
 
 A co-op Roblox game for 1 to 8 players (working title). A truck carrying a fizzing homemade rocket can't stop. Everyone drives a bulldozer and smashes the buildings in its way. Press Shift (or the flame button) to boost. Never flatten a pink Puppy Hotel: that costs a heart. Win coins, spend them in the shop, vote for the next theme, play again.
 
@@ -12,10 +12,18 @@ Code lives in `src/` and Rojo syncs it into Roblox Studio.
 
 ## Each time you work
 1. Run `rojo serve` in this folder.
-2. In Studio, open `game.rbxl`, then Plugins > Rojo > Connect.
+2. In Studio, open `wobbly-rocket-truck.rbxl`, then Plugins > Rojo > Connect.
 3. Press Play. Code edits sync into Studio as you save, and show up the next time you press Play.
 
-Edit scripts here, not in Studio: Rojo overwrites Studio's copy. The game builds its maps from code, so they don't need saving in Studio. Never build over `game.rbxl`.
+Edit scripts here, not in Studio: Rojo overwrites Studio's copy. The game builds its maps from code, so they don't need saving in Studio. Never build over `wobbly-rocket-truck.rbxl`.
+
+## What's in the player's folder
+| Folder in `src/client` | What it's for |
+| --- | --- |
+| `Screen` | Hearts, buttons, shop, voting and other things on screen |
+| `World` | Road, scenery, building details, day and night |
+| `Vehicles` | Driving, the camera, how the truck and bulldozers move and sound |
+| `Effects` | Smashing, rubble, dust and sounds |
 
 ## Commands
 - `rojo build -o build/check.rbxl`: check that the project builds
@@ -24,9 +32,9 @@ Edit scripts here, not in Studio: Rojo overwrites Studio's copy. The game builds
 
 ## Where to change things
 - Speeds, boost, camera, smashing, coins earned, vote time: `src/shared/Config.luau`
-- Sounds: the list at the top of `src/client/Sounds.luau`
-- Colours and style of the screen: `src/client/Ui.luau`
-- Day, sunset and night light: `src/client/Mood.luau`. How often each comes up is `pickTime` in `src/shared/MapBuilder.luau`
+- Sounds: the list at the top of `src/client/Effects/Sounds.luau`
+- Colours and style of the screen: `src/client/Screen/Ui.luau`
+- Day, sunset and night light: `src/client/World/Mood.luau`. How often each comes up is `pickTime` in `src/shared/MapBuilder.luau`
 
 ## How maps are made
 Every round gets a new map. `src/shared/MapBuilder.luau` joins short road pieces from a theme into one long road, then puts buildings and Puppy Hotels on it at random. It keeps things fair: the road can't cross itself, the first buildings are easy, two super tough ones never come in a row, and a Puppy Hotel only ever blocks half the road. The truck's route (`src/shared/TruckPath.luau`) is random too, but always takes the free half.
@@ -37,7 +45,7 @@ A map's id is its theme, a random number and the number of players, such as `Big
 
 Buildings take 1, 2 (tough, brick) or 3 (super tough, steel) hits per block. A boosted hit counts as 3, except on a Puppy Hotel.
 
-The server only makes plain building blocks. Each device adds windows, trim and signs (`src/client/BuildingView.luau`) to buildings near the camera, which keeps phones and the network fast.
+The server only makes plain building blocks. Each device adds windows, trim and signs (`src/client/World/BuildingView.luau`) to buildings near the camera, which keeps phones and the network fast.
 
 ## Add a map theme
 1. Copy a file in `src/shared/Maps/`, such as `WindingHills.luau`, and change its `Id` and `Name`.
@@ -46,7 +54,7 @@ The server only makes plain building blocks. Each device adds windows, trim and 
 4. Add the file to the list in `src/shared/Maps/init.luau`.
 5. Play it twice: doing nothing should lose, and good driving should win. If it is too hard, make `Gap` bigger, lower the tough shares, raise `HeadStart` or lower `Pace`.
 
-New building types go in `src/shared/BuildingKinds.luau`. New scenery goes in `src/client/Props.luau`.
+New building types go in `src/shared/BuildingKinds.luau`. New scenery goes in `src/client/World/Props.luau`.
 
 ## Add a truck
 1. Copy an entry in `src/shared/Trucks.luau` and change its `Id`, `Name` and numbers.

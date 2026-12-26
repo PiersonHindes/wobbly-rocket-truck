@@ -1,6 +1,6 @@
 --!strict
 -- Runs the rocket truck: what it hits, how many hearts are left, and whether it makes it.
--- The truck's attributes tell every device what to show (see src/client/TruckView.luau).
+-- The truck's attributes tell every device what to show (see src/client/Vehicles/TruckView.luau).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")

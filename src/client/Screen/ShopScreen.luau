@@ -9,7 +9,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local BulldozerLook = require(Shared:WaitForChild("BulldozerLook"))
 local Items = require(Shared:WaitForChild("Items"))
-local Sounds = require(script.Parent:WaitForChild("Sounds"))
+local Sounds = require(script.Parent.Parent:WaitForChild("Effects"):WaitForChild("Sounds"))
 local Ui = require(script.Parent:WaitForChild("Ui"))
 
 local TAB_NAMES: { [Items.Slot]: string } = {

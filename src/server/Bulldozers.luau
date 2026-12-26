@@ -1,6 +1,6 @@
 --!strict
 -- Gives every player one bulldozer, and checks that nobody drives impossibly fast.
--- The driver's own device moves the bulldozer (see src/client/Driving.luau).
+-- The driver's own device moves the bulldozer (see src/client/Vehicles/Driving.luau).
 local PhysicsService = game:GetService("PhysicsService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

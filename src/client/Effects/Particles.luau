@@ -20,7 +20,7 @@ local pool: { { spot: Attachment, emitter: ParticleEmitter } } = {}
 local nextIndex = 1
 local shake = 0
 
-local Effects = {}
+local Particles = {}
 
 -- One colour stays the same; several change over a particle's life.
 local function toSequence(colors: { Color3 }): ColorSequence
@@ -73,7 +73,7 @@ local function burst(position: Vector3, look: Burst)
 end
 
 -- One block breaking, in the style of whoever broke it.
-function Effects.smash(position: Vector3, item: Items.Item)
+function Particles.smash(position: Vector3, item: Items.Item)
 	local isPuff = item.Texture == PUFF
 	burst(position, {
 		texture = item.Texture or PUFF,
@@ -87,7 +87,7 @@ function Effects.smash(position: Vector3, item: Items.Item)
 end
 
 -- A heavy piece landing, or wheels crunching over rubble.
-function Effects.thud(position: Vector3)
+function Particles.thud(position: Vector3)
 	burst(position * Vector3.new(1, 0, 1) + Vector3.new(0, 1, 0), {
 		texture = PUFF,
 		colors = { Color3.fromRGB(220, 208, 190) },
@@ -99,7 +99,7 @@ function Effects.thud(position: Vector3)
 end
 
 -- A big ring of dust where a building came down.
-function Effects.collapse(position: Vector3)
+function Particles.collapse(position: Vector3)
 	burst(position, {
 		texture = PUFF,
 		colors = { Color3.fromRGB(225, 215, 200) },
@@ -110,7 +110,7 @@ function Effects.collapse(position: Vector3)
 	})
 end
 
-function Effects.boom(position: Vector3)
+function Particles.boom(position: Vector3)
 	local flames = { Color3.fromRGB(255, 240, 150), Color3.fromRGB(255, 120, 40) }
 	burst(
 		position,
@@ -133,7 +133,7 @@ function Effects.boom(position: Vector3)
 end
 
 -- Colourful confetti, for the finish line.
-function Effects.confetti(position: Vector3, color: Color3)
+function Particles.confetti(position: Vector3, color: Color3)
 	burst(position, {
 		texture = SPARKLE,
 		colors = { color },
@@ -146,7 +146,7 @@ function Effects.confetti(position: Vector3, color: Color3)
 end
 
 -- The sparks and smoke that stream out of a truck's rocket.
-function Effects.addFizz(part: BasePart)
+function Particles.addFizz(part: BasePart)
 	local sparks = Instance.new("ParticleEmitter")
 	sparks.Name = "Sparks"
 	sparks.Texture = SPARKLE
@@ -176,7 +176,7 @@ function Effects.addFizz(part: BasePart)
 end
 
 -- Dust from the back of a bulldozer's tracks. Returns the emitters, for the driver to turn up.
-function Effects.addTrail(chassis: BasePart): { ParticleEmitter }
+function Particles.addTrail(chassis: BasePart): { ParticleEmitter }
 	local emitters: { ParticleEmitter } = {}
 	for _, side in { -1, 1 } do
 		local spot = Instance.new("Attachment")
@@ -196,7 +196,7 @@ function Effects.addTrail(chassis: BasePart): { ParticleEmitter }
 end
 
 -- Flames from the back of a bulldozer, off until its driver boosts.
-function Effects.addFlames(chassis: BasePart): ParticleEmitter
+function Particles.addFlames(chassis: BasePart): ParticleEmitter
 	local spot = Instance.new("Attachment")
 	spot.Name = "BoostSpot"
 	spot.Position = Vector3.new(0, 0.6, 5.4)
@@ -216,7 +216,7 @@ function Effects.addFlames(chassis: BasePart): ParticleEmitter
 	return flames
 end
 
-function Effects.styleTrail(emitters: { ParticleEmitter }, item: Items.Item)
+function Particles.styleTrail(emitters: { ParticleEmitter }, item: Items.Item)
 	local isPuff = item.Texture == PUFF
 	for _, emitter in emitters do
 		emitter.Texture = item.Texture or PUFF
@@ -227,12 +227,12 @@ function Effects.styleTrail(emitters: { ParticleEmitter }, item: Items.Item)
 end
 
 -- Adds some shake, from 0 to 1. It fades quickly and never builds up past the limit.
-function Effects.shake(amount: number)
+function Particles.shake(amount: number)
 	shake = math.min(MOST_SHAKE, math.max(shake, amount) + amount * 0.15)
 end
 
 -- How far to nudge the camera this frame.
-function Effects.getShake(deltaTime: number): CFrame
+function Particles.getShake(deltaTime: number): CFrame
 	if shake <= 0 then
 		return CFrame.identity
 	end
@@ -246,7 +246,7 @@ function Effects.getShake(deltaTime: number): CFrame
 		* CFrame.Angles(0, 0, math.rad(wobble(3) * SHAKE_DEGREES))
 end
 
-function Effects.start()
+function Particles.start()
 	for _ = 1, POOL do
 		local spot = Instance.new("Attachment")
 		spot.Name = "Burst"
@@ -261,4 +261,4 @@ function Effects.start()
 	end
 end
 
-return Effects
+return Particles

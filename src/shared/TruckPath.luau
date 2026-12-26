@@ -15,13 +15,35 @@ local ROAD_EDGE_GAP = 4 -- never swerves closer than this to the pavement
 
 local TruckPath = {}
 
-function TruckPath.getLength(truck: Instance): number
+type Trip = { map: Maps.Map, kind: Trucks.Truck, length: number, speed: number }
+
+-- A truck's map and kind never change, so they are only looked up once. There is only ever one
+-- truck, so only the latest is kept.
+local lastTruck: Instance? = nil
+local lastTrip: Trip? = nil
+
+local function getTrip(truck: Instance): Trip
+	if truck == lastTruck and lastTrip then
+		return lastTrip
+	end
 	local map = Maps.get(truck:GetAttribute("Map"))
-	return map.FinishAt - map.StartAt
+	local kind = Trucks.get(truck:GetAttribute("Kind"))
+	local trip: Trip = {
+		map = map,
+		kind = kind,
+		length = map.FinishAt - map.StartAt,
+		speed = kind.Speed * map.Pace,
+	}
+	lastTruck, lastTrip = truck, trip
+	return trip
+end
+
+function TruckPath.getLength(truck: Instance): number
+	return getTrip(truck).length
 end
 
 function TruckPath.getSpeed(truck: Instance): number
-	return Trucks.get(truck:GetAttribute("Kind")).Speed * Maps.get(truck:GetAttribute("Map")).Pace
+	return getTrip(truck).speed
 end
 
 -- Seconds until the truck sets off, or 0 once it has.
@@ -82,8 +104,8 @@ local lastWaypoints: { Waypoint } = {}
 local function getWaypoints(truck: Instance): { Waypoint }
 	local attribute = truck:GetAttribute("PathSeed")
 	local seed = if type(attribute) == "number" then attribute else 0
-	local map = Maps.get(truck:GetAttribute("Map"))
-	local kind = Trucks.get(truck:GetAttribute("Kind"))
+	local trip = getTrip(truck)
+	local map, kind = trip.map, trip.kind
 	local key = `{seed} {map.Id} {kind.Id}`
 	if key == lastKey then
 		return lastWaypoints
@@ -172,7 +194,7 @@ local function getSideways(waypoints: { Waypoint }, distance: number): number
 end
 
 function TruckPath.getCFrame(truck: Instance, distance: number): CFrame
-	local map = Maps.get(truck:GetAttribute("Map"))
+	local map = getTrip(truck).map
 	local waypoints = getWaypoints(truck)
 	local function pointAt(d: number): Vector3
 		return Road.getCFrame(map, map.StartAt + d, getSideways(waypoints, d)).Position

@@ -1,6 +1,6 @@
 --!strict
 -- Runs rounds forever: get ready, race, show the result, vote, set up the next map, go again.
--- The "Round" folder's attributes tell every device what to show (see src/client/Hud.luau).
+-- The "Round" folder's attributes tell every device what to show (see src/client/Screen/Hud.luau).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -10,6 +10,7 @@ local Bulldozers = require(script.Parent.Bulldozers)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Maps = require(ReplicatedStorage.Shared.Maps)
 local Rewards = require(script.Parent.Rewards)
+local Scores = require(script.Parent.Scores)
 local Truck = require(script.Parent.Truck)
 local Trucks = require(ReplicatedStorage.Shared.Trucks)
 local Votes = require(script.Parent.Votes)
@@ -32,12 +33,6 @@ status.Parent = ReplicatedStorage
 
 local Round = {}
 
-local function getSmashed(player: Player): IntValue?
-	local leaderstats = player:FindFirstChild("leaderstats")
-	local smashed = leaderstats and leaderstats:FindFirstChild("Smashed")
-	return if smashed and smashed:IsA("IntValue") then smashed else nil
-end
-
 -- Someone has finished loading and is sitting in their bulldozer.
 local function isAnyoneReady(): boolean
 	for _, player in Players:GetPlayers() do
@@ -53,9 +48,9 @@ end
 local function showResult(won: boolean)
 	local bestName, bestScore = "", 0
 	for _, player in Players:GetPlayers() do
-		local smashed = getSmashed(player)
-		if smashed and smashed.Value > bestScore then
-			bestName, bestScore = player.DisplayName, smashed.Value
+		local smashed = Scores.get(player)
+		if smashed > bestScore then
+			bestName, bestScore = player.DisplayName, smashed
 		end
 	end
 	status:SetAttribute("Won", won)
@@ -79,12 +74,7 @@ local function setUp(map: Maps.Map)
 	task.wait(SETTLE_SECONDS)
 	Buildings.load(map)
 	showBuildings(map)
-	for _, player in Players:GetPlayers() do
-		local smashed = getSmashed(player)
-		if smashed then
-			smashed.Value = 0
-		end
-	end
+	Scores.clear()
 end
 
 function Round.start()
