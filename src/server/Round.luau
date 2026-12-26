@@ -4,6 +4,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Boosts = require(script.Parent.Boosts)
 local Buildings = require(script.Parent.Buildings)
 local Bulldozers = require(script.Parent.Bulldozers)
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -16,6 +17,11 @@ local World = require(script.Parent.World)
 
 -- Gives every bulldozer time to arrive back at the start before the buildings reappear.
 local SETTLE_SECONDS = 0.6
+
+-- Buildings stand from a little behind the truck to well ahead of the leading player.
+local SHOW_BEHIND = 150
+local SHOW_AHEAD = 800
+local SHOW_SECONDS = 0.25
 
 local random = Random.new()
 
@@ -58,6 +64,11 @@ local function showResult(won: boolean)
 	status:SetAttribute("Phase", "Result")
 end
 
+local function showBuildings(map: Maps.Map)
+	local truckAt = map.StartAt + Truck.getDistance()
+	Buildings.show(truckAt - SHOW_BEHIND, math.max(truckAt, Bulldozers.getFurthest()) + SHOW_AHEAD)
+end
+
 -- Swaps everything over to this map. Used for every round, so nothing can be left behind.
 local function setUp(map: Maps.Map)
 	Truck.clear()
@@ -67,6 +78,7 @@ local function setUp(map: Maps.Map)
 	Bulldozers.reset()
 	task.wait(SETTLE_SECONDS)
 	Buildings.load(map)
+	showBuildings(map)
 	for _, player in Players:GetPlayers() do
 		local smashed = getSmashed(player)
 		if smashed then
@@ -88,13 +100,24 @@ function Round.start()
 		local kind = Trucks.List[random:NextInteger(1, #Trucks.List)]
 		Buildings.setScoring(true)
 		status:SetAttribute("Phase", "Playing")
+		Boosts.setRacing(true)
+		local isRacing = true
+		task.spawn(function()
+			while isRacing do
+				showBuildings(map)
+				task.wait(SHOW_SECONDS)
+			end
+		end)
 		local won, heartsLeft = Truck.run(kind)
+		isRacing = false
+		Boosts.setRacing(false)
 
 		Buildings.setScoring(false)
 		Rewards.give(won, heartsLeft)
 		showResult(won)
 		task.wait(Config.Round.ResultSeconds)
-		map = Votes.run(status, map)
+		-- A new road and new buildings every time, even if the same theme wins again.
+		map = Maps.create(Votes.run(status, Maps.getTheme(map.Theme)), random)
 	end
 end
 

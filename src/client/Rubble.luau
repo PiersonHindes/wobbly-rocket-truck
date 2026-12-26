@@ -50,10 +50,9 @@ function Rubble.start()
 	end)
 end
 
--- Bursts one block into chunks. Push is the direction and speed of whatever hit it.
-function Rubble.burst(block: BasePart, push: Vector3)
+local function throwPieces(block: BasePart, push: Vector3, count: number, scale: number)
 	local folder = Workspace:FindFirstChild("Rubble")
-	for _ = 1, settings.PiecesPerBlock do
+	for _ = 1, count do
 		local piece = pieces[nextIndex]
 		nextIndex = nextIndex % #pieces + 1
 
@@ -62,11 +61,12 @@ function Rubble.burst(block: BasePart, push: Vector3)
 			random:NextNumber(-0.4, 0.4),
 			random:NextNumber(-0.4, 0.4)
 		) * block.Size
-		local size = Vector3.new(
-			random:NextNumber(1.2, 2.8),
-			random:NextNumber(1, 2),
-			random:NextNumber(1.2, 2.8)
-		)
+		local size = scale
+			* Vector3.new(
+				random:NextNumber(1.2, 2.8),
+				random:NextNumber(1, 2),
+				random:NextNumber(1.2, 2.8)
+			)
 
 		piece.size = size
 		piece.age = random:NextNumber(0, 0.4) -- so they don't all vanish together
@@ -84,6 +84,16 @@ function Rubble.burst(block: BasePart, push: Vector3)
 			+ Vector3.new(0, random:NextNumber(8, 26), 0)
 		part.AssemblyAngularVelocity = random:NextUnitVector() * random:NextNumber(3, 14)
 	end
+end
+
+-- Bursts one block into chunks. Push is the direction and speed of whatever hit it.
+function Rubble.burst(block: BasePart, push: Vector3)
+	throwPieces(block, push, settings.PiecesPerBlock, 1)
+end
+
+-- A few small bits, for a block that cracked but didn't break.
+function Rubble.chip(block: BasePart, push: Vector3)
+	throwPieces(block, push * 0.4, 2, 0.5)
 end
 
 return Rubble

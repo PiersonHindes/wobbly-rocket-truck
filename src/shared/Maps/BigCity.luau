@@ -1,26 +1,16 @@
 --!strict
--- A long avenue with sharp corners and buildings four to six floors high. The towers need two
+-- A city avenue with sharp corners and buildings up to six floors high. The towers need two
 -- passes, or two bulldozers side by side.
 local Types = require(script.Parent.Types)
 
 local rgb = Color3.fromRGB
 
-local map: Types.Map = {
+local theme: Types.Theme = {
 	Id = "BigCity",
 	Name = "Big City",
 	Tagline = "Tall towers. Bring friends.",
 	CardColor = rgb(110, 140, 230),
 	Road = {
-		Start = Vector3.new(0, 0, 380),
-		Pieces = {
-			{ Length = 150 },
-			{ Length = 70, Turn = 60 },
-			{ Length = 180 },
-			{ Length = 80, Turn = -70 },
-			{ Length = 200 },
-			{ Length = 70, Turn = 45 },
-			{ Length = 190 },
-		},
 		Width = 60,
 		PavementWidth = 12,
 		Color = rgb(74, 78, 90),
@@ -28,26 +18,33 @@ local map: Types.Map = {
 		KerbColor = rgb(222, 224, 230),
 		LineColor = rgb(250, 215, 90),
 	},
-	StartAt = -7,
-	FinishAt = 915,
 	HeadStart = 6,
-	Pace = 0.75,
-	Buildings = {
-		{ Kind = "Shop", At = 100, Side = -7 },
-		{ Kind = "Office", At = 140, Side = 6 },
-		{ Kind = "Apartment", At = 245, Side = -5 },
-		{ Kind = "Tower", At = 292, Side = 7 },
-		{ Kind = "Shop", At = 335, Side = -10 },
-		{ Kind = "Office", At = 378, Side = 3 },
-		{ Kind = "Apartment", At = 505, Side = 6 },
-		{ Kind = "Tower", At = 552, Side = -6 },
-		{ Kind = "Shop", At = 595, Side = 10 },
-		{ Kind = "Office", At = 640, Side = -4 },
-		{ Kind = "Apartment", At = 778, Side = -6 },
-		{ Kind = "Shop", At = 818, Side = 9 },
-		{ Kind = "Tower", At = 858, Side = -3 },
-		{ Kind = "Office", At = 898, Side = 6 },
+	Pace = 0.7,
+	Pieces = {
+		{ { Length = 180 } },
+		{ { Length = 90, Turn = 60 }, { Length = 180 } },
+		{ { Length = 100, Turn = -70 }, { Length = 200 } },
+		{ { Length = 90, Turn = 45 }, { Length = 150 } },
+		{
+			{ Length = 100, Turn = 65 },
+			{ Length = 120 },
+			{ Length = 100, Turn = -65 },
+			{ Length = 60 },
+		},
+		{
+			{ Length = 90, Turn = 40 },
+			{ Length = 80 },
+			{ Length = 90, Turn = -40 },
+			{ Length = 80 },
+		},
 	},
+	Length = NumberRange.new(2500, 3100),
+	Kinds = { "Shop", "Shop", "Apartment", "Apartment", "Office", "Office", "Tower" },
+	NeverTough = { "Office", "Tower" },
+	Gap = NumberRange.new(78, 112),
+	ToughShare = 0.18,
+	SuperToughShare = 0.1,
+	HotelGap = NumberRange.new(180, 280),
 	GroundColor = rgb(172, 176, 184),
 	GroundMaterial = Enum.Material.SmoothPlastic,
 	Scenery = {
@@ -91,4 +88,4 @@ local map: Types.Map = {
 	},
 }
 
-return map
+return theme

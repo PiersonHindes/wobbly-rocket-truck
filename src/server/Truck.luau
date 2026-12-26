@@ -45,8 +45,12 @@ function Truck.run(kind: Trucks.Truck): (boolean, number)
 		local distance = TruckPath.getDistance(truck)
 		local hits =
 			Buildings.crush(TruckPath.getCFrame(truck, distance) * HIT_CENTER, kind.HitSize)
-		if hits > 0 then
-			hearts = math.max(0, hearts - hits)
+		local mistakes = Buildings.takeMistakes()
+		local culprit = mistakes[1]
+		if hits > 0 or culprit then
+			hearts = math.max(0, hearts - hits - #mistakes)
+			-- Set first, so devices know why the heart went.
+			truck:SetAttribute("Culprit", if culprit then culprit.DisplayName else nil)
 			truck:SetAttribute("Hearts", hearts)
 		end
 

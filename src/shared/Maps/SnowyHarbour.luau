@@ -4,24 +4,12 @@ local Types = require(script.Parent.Types)
 
 local rgb = Color3.fromRGB
 
-local map: Types.Map = {
+local theme: Types.Theme = {
 	Id = "SnowyHarbour",
 	Name = "Snowy Harbour",
 	Tagline = "Tight bends. Watch the cranes!",
 	CardColor = rgb(110, 200, 225),
 	Road = {
-		Start = Vector3.new(0, 0, 380),
-		Pieces = {
-			{ Length = 120 },
-			{ Length = 90, Turn = -55 },
-			{ Length = 110 },
-			{ Length = 100, Turn = 70 },
-			{ Length = 90 },
-			{ Length = 100, Turn = -70 },
-			{ Length = 110 },
-			{ Length = 90, Turn = 50 },
-			{ Length = 130 },
-		},
 		Width = 54,
 		PavementWidth = 8,
 		Color = rgb(84, 92, 106),
@@ -29,31 +17,28 @@ local map: Types.Map = {
 		KerbColor = rgb(236, 242, 248),
 		LineColor = rgb(255, 205, 90),
 	},
-	StartAt = -7,
-	FinishAt = 915,
 	HeadStart = 5,
 	Pace = 0.85,
-	Buildings = {
-		{ Kind = "Containers", At = 105, Side = -6 },
-		{ Kind = "Warehouse", At = 155, Side = 5 },
-		{ Kind = "Crane", At = 205, Side = -4 },
-		{ Kind = "Containers", At = 245, Side = 8 },
-		{ Kind = "Warehouse", At = 290, Side = -5 },
-		{ Kind = "Containers", At = 335, Side = 3 },
-		{ Kind = "Crane", At = 378, Side = 5 },
-		{ Kind = "Containers", At = 420, Side = -9 },
-		{ Kind = "Warehouse", At = 465, Side = 4 },
-		{ Kind = "Containers", At = 510, Side = -3 },
-		{ Kind = "Crane", At = 552, Side = -5 },
-		{ Kind = "Warehouse", At = 598, Side = 6 },
-		{ Kind = "Containers", At = 642, Side = -7 },
-		{ Kind = "Containers", At = 682, Side = 8 },
-		{ Kind = "Warehouse", At = 728, Side = -4 },
-		{ Kind = "Crane", At = 775, Side = 4 },
-		{ Kind = "Containers", At = 815, Side = -6 },
-		{ Kind = "Warehouse", At = 858, Side = 5 },
-		{ Kind = "Containers", At = 900, Side = -4 },
+	Pieces = {
+		{ { Length = 90, Turn = -55 }, { Length = 110 } },
+		{ { Length = 100, Turn = 70 }, { Length = 90 } },
+		{ { Length = 90, Turn = 50 }, { Length = 100 } },
+		{ { Length = 110, Turn = -60 }, { Length = 100 } },
+		{
+			{ Length = 100, Turn = 55 },
+			{ Length = 70 },
+			{ Length = 110, Turn = -55 },
+			{ Length = 60 },
+		},
+		{ { Length = 100, Turn = 45 }, { Length = 100, Turn = -45 }, { Length = 40 } },
+		{ { Length = 120 } },
 	},
+	Length = NumberRange.new(2700, 3300),
+	Kinds = { "Containers", "Containers", "Warehouse", "Warehouse", "Crane" },
+	Gap = NumberRange.new(54, 78),
+	ToughShare = 0.25,
+	SuperToughShare = 0.12,
+	HotelGap = NumberRange.new(150, 240),
 	GroundColor = rgb(232, 240, 247),
 	GroundMaterial = Enum.Material.Snow,
 	Scenery = {
@@ -86,4 +71,4 @@ local map: Types.Map = {
 	},
 }
 
-return map
+return theme

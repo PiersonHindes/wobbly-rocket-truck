@@ -248,14 +248,21 @@ function Hud.start(gui: ScreenGui, getChassis: () -> BasePart?)
 		end
 	end
 
-	local function onHeartLost(left: number)
+	local function onHeartLost(left: number, truck: Instance?)
+		local culprit = truck and truck:GetAttribute("Culprit")
 		hurtUntil = os.clock() + 1.4
 		ui.hurt.BackgroundTransparency = 0.45
 		TweenService:Create(ui.hurt, HURT, { BackgroundTransparency = 1 }):Play()
-		Ui.setText(ui.message, if left == 1 then "Last heart!" else "Ouch! Heart lost")
+		if type(culprit) == "string" then
+			local who = if culprit == player.DisplayName then "You" else culprit
+			Ui.setText(ui.message, `{who} flattened a Puppy Hotel!`)
+			Sounds.play("Mistake")
+		else
+			Ui.setText(ui.message, if left == 1 then "Last heart!" else "Ouch! Heart lost")
+			Sounds.play("HeartLost")
+		end
 		ui.message.TextColor3 = Ui.RED
 		Ui.pop(ui.messageScale, 1.5)
-		Sounds.play("HeartLost")
 		Effects.shake(0.75)
 	end
 
@@ -267,7 +274,7 @@ function Hud.start(gui: ScreenGui, getChassis: () -> BasePart?)
 		elseif hearts < lastHearts then
 			lastHearts = hearts
 			if hearts > 0 then
-				onHeartLost(hearts)
+				onHeartLost(hearts, truck)
 			end
 		end
 		local most = if truck then Trucks.get(truck:GetAttribute("Kind")).Hearts else 0
@@ -356,7 +363,7 @@ function Hud.start(gui: ScreenGui, getChassis: () -> BasePart?)
 				isTipDone = true
 			else
 				title = getDrivingTip()
-				text = "Smash every building before the truck hits it!"
+				text = "Smash the road clear, but never the pink Puppy Hotels!"
 			end
 		end
 		local isShowing = title ~= ""

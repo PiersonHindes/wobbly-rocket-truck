@@ -1,6 +1,6 @@
 --!strict
 -- Lets everyone pick the next map from three choices. The status folder's attributes tell every
--- device what to show: Choice1 to Choice3 are map ids and Votes1 to Votes3 are the counts.
+-- device what to show: Choice1 to Choice3 are theme ids and Votes1 to Votes3 are the counts.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -17,7 +17,7 @@ local isAllowed = Remotes.limiter(4, 6)
 
 -- Only filled in while a vote is open.
 local votes: { [Player]: number } = {}
-local choices: { Maps.Map } = {}
+local choices: { Maps.Theme } = {}
 local isOpen = false
 
 local Votes = {}
@@ -30,25 +30,25 @@ local function countVotes(): { number }
 	return counts
 end
 
-local function pickChoices(current: Maps.Map): { Maps.Map }
-	local others: { Maps.Map } = {}
-	for _, map in Maps.List do
-		if map ~= current then
-			table.insert(others, map)
+local function pickChoices(current: Maps.Theme): { Maps.Theme }
+	local others: { Maps.Theme } = {}
+	for _, theme in Maps.Themes do
+		if theme ~= current then
+			table.insert(others, theme)
 		end
 	end
 	random:Shuffle(others)
-	-- With few maps there is room for the current one too.
+	-- With few themes there is room for the current one too.
 	if #others < CHOICES then
 		table.insert(others, current)
 	end
 	return table.move(others, 1, math.min(CHOICES, #others), 1, {})
 end
 
--- The most popular map. Ties, and rounds where nobody votes, are picked at random.
-local function pickWinner(counts: { number }): Maps.Map
+-- The most popular theme. Ties, and rounds where nobody votes, are picked at random.
+local function pickWinner(counts: { number }): Maps.Theme
 	local best = math.max(table.unpack(counts))
-	local tied: { Maps.Map } = {}
+	local tied: { Maps.Theme } = {}
 	for index, count in counts do
 		if count == best then
 			table.insert(tied, choices[index])
@@ -57,8 +57,8 @@ local function pickWinner(counts: { number }): Maps.Map
 	return tied[random:NextInteger(1, #tied)]
 end
 
--- Runs one vote and returns the winning map.
-function Votes.run(status: Instance, current: Maps.Map): Maps.Map
+-- Runs one vote and returns the winning theme.
+function Votes.run(status: Instance, current: Maps.Theme): Maps.Theme
 	table.clear(votes)
 	choices = pickChoices(current)
 
@@ -68,8 +68,8 @@ function Votes.run(status: Instance, current: Maps.Map): Maps.Map
 		end
 	end
 	for index = 1, CHOICES do
-		local map = choices[index]
-		status:SetAttribute(`Choice{index}`, if map then map.Id else nil)
+		local theme = choices[index]
+		status:SetAttribute(`Choice{index}`, if theme then theme.Id else nil)
 	end
 	showCounts()
 

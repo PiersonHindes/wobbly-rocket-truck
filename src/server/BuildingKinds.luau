@@ -33,6 +33,7 @@ export type Kind = {
 	Layers: { Layer },
 	Styles: { Style },
 	Words: { string }?, -- for signs; buildings take turns with them
+	IsProtected: boolean?, -- the truck passes by, and knocking it over costs a heart
 	CollapseAt: number?, -- share of ground blocks that must go; the usual one is in Config
 	Decorate: ((blocks: Blocks, style: Style, add: AddDetail, word: string) -> ())?,
 }
@@ -353,6 +354,7 @@ Kinds.Motel = {
 }
 
 Kinds.WaterTower = {
+	CollapseAt = 0.5, -- topples once the legs on one side are gone
 	Layers = {
 		{
 			Columns = 2,
@@ -385,6 +387,7 @@ Kinds.WaterTower = {
 }
 
 Kinds.PetrolStation = {
+	CollapseAt = 0.5, -- it only stands on thin posts
 	Layers = {
 		{
 			Columns = 3,
@@ -495,6 +498,7 @@ Kinds.Containers = {
 }
 
 Kinds.Crane = {
+	CollapseAt = 0.5, -- topples once the legs on one side are gone
 	Layers = {
 		{
 			Columns = 2,
@@ -524,6 +528,50 @@ Kinds.Crane = {
 		add(cabin, "Weight", Vector3.new(4, 4, 4), CFrame.new(-6, 3, 0), style.Trim)
 		add(cabin, "Cable", Vector3.new(0.3, 9, 0.3), CFrame.new(24, -1.4, 0), style.Trim)
 		add(cabin, "Hook", Vector3.new(1.6, 1.6, 1.6), CFrame.new(24, -6.4, 0), style.Trim)
+	end,
+}
+
+-- The one building nobody should touch. It looks the same on every map, so everyone learns it.
+Kinds.PuppyHotel = {
+	IsProtected = true,
+	CollapseAt = 0.5, -- clipping a corner is forgiven
+	Layers = {
+		{ Columns = 3, Rows = 2, Size = WALL, Color = "Wall", Mixed = { "Wall", "Stripe" } },
+		{ Columns = 3, Rows = 2, Size = Vector3.new(6.6, 5, 7), Color = "Roof", Shape = "Gable" },
+	},
+	Styles = {
+		{ Wall = rgb(255, 255, 255), Stripe = rgb(255, 170, 205), Roof = rgb(240, 90, 140) },
+	},
+	Decorate = function(blocks, _, add)
+		local red = rgb(255, 60, 90)
+		addWindows(blocks, 1, Vector3.new(2.6, 2.8, 0.3), GLASS, add)
+		for _, row in { 1, 2 } do
+			local out = if row == 1 then -1 else 1
+			local block = blocks[1][2][row]
+			add(block, "Door", Vector3.new(3, 5.6, 0.5), CFrame.new(0, -1.4, out * 3.2), red)
+			-- Red and white barrier along the bottom
+			for _, column in blocks[1] do
+				local bar = CFrame.new(0, -2.2, out * 4)
+				add(column[row], "Barrier", Vector3.new(6, 0.7, 0.4), bar, red)
+				local post = CFrame.new(-2.6, -3.1, out * 4)
+				add(column[row], "BarrierPost", Vector3.new(0.6, 2.4, 0.6), post, CREAM)
+			end
+		end
+		-- A sign and a giant heart, seen from both ways along the road
+		local ridge = blocks[2][2][1]
+		local size = Vector3.new(17, 3.4, 0.8)
+		local sign = add(ridge, "Sign", size, CFrame.new(0, 4, 3.5), red)
+		write(sign, Enum.NormalId.Front, "PUPPY HOTEL", CREAM)
+		write(sign, Enum.NormalId.Back, "PUPPY HOTEL", CREAM)
+		local heart = CFrame.new(0, 9.4, 3.5)
+		local diamond = heart * CFrame.Angles(0, 0, math.pi / 4)
+		add(ridge, "Heart", Vector3.new(5, 5, 1.4), diamond, red).Material = Enum.Material.Neon
+		for _, side in { -1, 1 } do
+			local lobe = CFrame.new(side * 1.77, 11.17, 3.5) * CFrame.Angles(0, math.pi / 2, 0)
+			local part = add(ridge, "Heart", Vector3.new(1.4, 5, 5), lobe, red)
+			part.Shape = Enum.PartType.Cylinder
+			part.Material = Enum.Material.Neon
+		end
 	end,
 }
 

@@ -367,7 +367,7 @@ function ShopScreen.start(gui: ScreenGui)
 		horn:FireServer()
 	end)
 	hornButton.AnchorPoint = Vector2.new(1, 0.5)
-	hornButton.Position = UDim2.new(1, -12, 0.42, 0)
+	hornButton.Position = UDim2.new(1, -12, 0.36, 0)
 	hornButton.Parent = gui
 
 	local function bind(name: string, keys: { Enum.KeyCode }, onPress: () -> ())

@@ -20,6 +20,7 @@ type View = {
 	engine: Sounds.Loop,
 	trail: { ParticleEmitter },
 	trailId: string,
+	flames: ParticleEmitter,
 }
 
 local views: { [Model]: View } = {}
@@ -43,6 +44,7 @@ local function add(model: Instance)
 			engine = Sounds.loop("Engine", chassis),
 			trail = Effects.addTrail(chassis),
 			trailId = "",
+			flames = Effects.addFlames(chassis),
 		}
 	end
 end
@@ -53,6 +55,13 @@ local function update(view: View)
 	local loudness = if view.owner == Players.LocalPlayer then 1 else OTHERS_VOLUME
 	view.engine.player.Volume = view.engine.volume * loudness * (0.45 + share * 0.55)
 	view.engine.player.PlaybackSpeed = 0.7 + share * 0.75
+
+	local boostUntil = view.owner and view.owner:GetAttribute("BoostUntil")
+	local isBoosting = type(boostUntil) == "number" and Workspace:GetServerTimeNow() < boostUntil
+	if isBoosting and not view.flames.Enabled then
+		Sounds.playAt("Boost", view.chassis.Position)
+	end
+	view.flames.Enabled = isBoosting
 
 	if view.owner then
 		local item = Items.getEquipped(view.owner, "Trail")

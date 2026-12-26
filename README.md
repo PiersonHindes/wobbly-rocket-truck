@@ -1,6 +1,6 @@
 # Wobbly rocket truck
 
-A co-op Roblox game for 1 to 8 players (working title). A truck carrying a fizzing homemade rocket can't stop. Everyone drives a bulldozer and smashes the buildings in its way. Win coins, spend them in the shop, vote for the next map, play again.
+A co-op Roblox game for 1 to 8 players (working title). A truck carrying a fizzing homemade rocket can't stop. Everyone drives a bulldozer and smashes the buildings in its way. Press Shift (or the flame button) to boost. Never flatten a pink Puppy Hotel: that costs a heart. Win coins, spend them in the shop, vote for the next theme, play again.
 
 Code lives in `src/` and Rojo syncs it into Roblox Studio.
 
@@ -23,17 +23,23 @@ Edit scripts here, not in Studio: Rojo overwrites Studio's copy. The game builds
 - `stylua src`: tidy formatting
 
 ## Where to change things
-- Speeds, camera, smashing, coins earned, vote time: `src/shared/Config.luau`
+- Speeds, boost, camera, smashing, coins earned, vote time: `src/shared/Config.luau`
 - Sounds: the list at the top of `src/client/Sounds.luau`
 - Colours and style of the screen: `src/client/Ui.luau`
 
-## Add a map
+## How maps are made
+Every round gets a new map. `src/shared/MapBuilder.luau` joins short road pieces from a theme into one long road, then puts buildings and Puppy Hotels on it at random. It keeps things fair: the road can't cross itself, the first buildings are easy, two super tough ones never come in a row, and the truck can never reach a Puppy Hotel.
+
+A map's id is its theme and a number, such as `BigCity#4821`. The same id always gives the same map, so the server only has to send that. Only the stretch near the players is built at any moment.
+
+Buildings take 1, 2 (tough, brick) or 3 (super tough, steel) hits per block. A boosted hit counts as 3.
+
+## Add a map theme
 1. Copy a file in `src/shared/Maps/`, such as `WindingHills.luau`, and change its `Id` and `Name`.
-2. Describe the road as `Pieces`. Each has a `Length` in studs, and `Turn` is how many degrees it bends right (use a minus number for left). Keep the first 100 studs straight for parking, and keep the road from coming back near itself.
-3. List the `Buildings`. `At` is studs along the road and `Side` is studs right of the middle. Leave about 40 studs between them, and keep them off tight corners.
-4. Set `FinishAt` about 25 studs before the road ends.
-5. Add the file to the list in `src/shared/Maps/init.luau`.
-6. Play it twice: doing nothing should lose, and good driving should win. If it is too hard, raise `HeadStart` or lower `Pace`.
+2. List some road `Pieces`. Each is a few stretches with a `Length` in studs, and `Turn` is how many degrees a stretch bends. The builder flips pieces left to right by itself.
+3. Set the `Length` range, the `Kinds` of building, the `Gap` between them, and the share that are tough.
+4. Add the file to the list in `src/shared/Maps/init.luau`.
+5. Play it twice: doing nothing should lose, and good driving should win. If it is too hard, make `Gap` bigger, lower the tough shares, raise `HeadStart` or lower `Pace`.
 
 New building types go in `src/server/BuildingKinds.luau`. New scenery goes in `src/client/Props.luau`.
 

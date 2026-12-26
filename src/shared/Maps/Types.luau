@@ -1,13 +1,11 @@
 --!strict
--- What a map description contains. To add a map, copy one of the files beside this one,
--- change it, and add it to the list in init.luau.
+-- What a map theme contains. MapBuilder.luau turns a theme into a different map every round.
+-- To add a theme, copy one of the files beside this one, change it, and add it to init.luau.
 
 -- One stretch of road. Turn is how many degrees it bends to the right (negative = left).
 export type RoadPiece = { Length: number, Turn: number? }
 
-export type Road = {
-	Start: Vector3,
-	Pieces: { RoadPiece },
+export type RoadLook = {
 	Width: number,
 	PavementWidth: number,
 	Color: Color3,
@@ -16,9 +14,22 @@ export type Road = {
 	LineColor: Color3,
 }
 
+export type Road = RoadLook & {
+	Start: Vector3,
+	Pieces: { RoadPiece },
+}
+
 -- Kind is a name from src/server/BuildingKinds.luau. At is studs along the road, and Side is
 -- studs to the right of the middle (negative = left).
-export type BuildingSpot = { Kind: string, At: number, Side: number }
+-- Strength is how many hits each block takes: 1 (normal), 2 (tough) or 3 (super tough).
+-- Style picks one of the kind's colour schemes and signs.
+export type BuildingSpot = {
+	Kind: string,
+	At: number,
+	Side: number,
+	Strength: number?,
+	Style: number?,
+}
 
 -- Repeats one prop from src/client/Props.luau all along the road.
 export type SceneryRule = {
@@ -45,22 +56,40 @@ export type Lighting = {
 	Contrast: number,
 }
 
-export type Map = {
+type Look = {
 	Id: string,
 	Name: string,
 	Tagline: string,
 	CardColor: Color3,
-	Road: Road,
-	StartAt: number, -- where the truck starts, in studs along the road
-	FinishAt: number,
 	HeadStart: number, -- seconds before the truck sets off
 	Pace: number, -- 1 = trucks drive at their normal speed on this map
-	Buildings: { BuildingSpot },
 	GroundColor: Color3,
 	GroundMaterial: Enum.Material,
 	Scenery: { SceneryRule },
 	Weather: "Snow"?,
 	Lighting: Lighting,
+}
+
+export type Theme = Look & {
+	Road: RoadLook,
+	Pieces: { { RoadPiece } }, -- short stretches of road, joined in a random order
+	Length: NumberRange, -- how long the whole road can be, in studs
+	Kinds: { string }, -- buildings to pick from; list one twice to see it more often
+	NeverTough: { string }?, -- buildings that are already hard work
+	Gap: NumberRange, -- studs from one building to the next
+	ToughShare: number, -- share of buildings that take 2 hits, from 0 to 1
+	SuperToughShare: number, -- and 3 hits
+	HotelGap: NumberRange, -- studs between Puppy Hotels
+}
+
+-- One finished map, made from a theme.
+export type Map = Look & {
+	Theme: string,
+	Seed: number,
+	Road: Road,
+	StartAt: number, -- where the truck starts, in studs along the road
+	FinishAt: number,
+	Buildings: { BuildingSpot },
 }
 
 return nil

@@ -183,6 +183,27 @@ function Effects.addTrail(chassis: BasePart): { ParticleEmitter }
 	return emitters
 end
 
+-- Flames from the back of a bulldozer, off until its driver boosts.
+function Effects.addFlames(chassis: BasePart): ParticleEmitter
+	local spot = Instance.new("Attachment")
+	spot.Name = "BoostSpot"
+	spot.Position = Vector3.new(0, 0.6, 5.4)
+	spot.Parent = chassis
+	local flames = Instance.new("ParticleEmitter")
+	flames.Enabled = false
+	flames.Texture = FLAME
+	flames.Color = ColorSequence.new(Color3.fromRGB(255, 235, 130), Color3.fromRGB(255, 110, 40))
+	flames.LightEmission = 0.8
+	flames.Rate = 45
+	flames.Lifetime = NumberRange.new(0.25, 0.5)
+	flames.Speed = NumberRange.new(14, 24)
+	flames.SpreadAngle = Vector2.new(12, 12)
+	flames.EmissionDirection = Enum.NormalId.Back
+	growAndFade(flames, 3.6, 0)
+	flames.Parent = spot
+	return flames
+end
+
 function Effects.styleTrail(emitters: { ParticleEmitter }, item: Items.Item)
 	local isPuff = item.Texture == PUFF
 	for _, emitter in emitters do

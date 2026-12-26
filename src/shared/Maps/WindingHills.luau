@@ -1,27 +1,15 @@
 --!strict
--- A long country road that sweeps left and right between barns, cottages and windmills.
+-- A country road that sweeps left and right between barns, cottages and windmills.
 local Types = require(script.Parent.Types)
 
 local rgb = Color3.fromRGB
 
-local map: Types.Map = {
+local theme: Types.Theme = {
 	Id = "WindingHills",
 	Name = "Winding Hills",
 	Tagline = "Sweeping bends and flying hay.",
 	CardColor = rgb(120, 190, 90),
 	Road = {
-		Start = Vector3.new(0, 0, 420),
-		Pieces = {
-			{ Length = 110 },
-			{ Length = 170, Turn = 50 },
-			{ Length = 60 },
-			{ Length = 200, Turn = -75 },
-			{ Length = 50 },
-			{ Length = 180, Turn = 60 },
-			{ Length = 60 },
-			{ Length = 150, Turn = -45 },
-			{ Length = 90 },
-		},
 		Width = 52,
 		PavementWidth = 6,
 		Color = rgb(112, 104, 98),
@@ -29,32 +17,23 @@ local map: Types.Map = {
 		KerbColor = rgb(150, 126, 88),
 		LineColor = rgb(245, 225, 130),
 	},
-	StartAt = -7,
-	FinishAt = 1045,
 	HeadStart = 5,
 	Pace = 0.95,
-	Buildings = {
-		{ Kind = "Cottage", At = 105, Side = -6 },
-		{ Kind = "Cottage", At = 150, Side = 7 },
-		{ Kind = "Barn", At = 200, Side = -5 },
-		{ Kind = "Cottage", At = 248, Side = 10 },
-		{ Kind = "Windmill", At = 290, Side = 0 },
-		{ Kind = "Barn", At = 340, Side = 6 },
-		{ Kind = "Cottage", At = 388, Side = -8 },
-		{ Kind = "Cottage", At = 430, Side = 5 },
-		{ Kind = "Barn", At = 482, Side = -6 },
-		{ Kind = "Windmill", At = 530, Side = 5 },
-		{ Kind = "Cottage", At = 575, Side = -9 },
-		{ Kind = "Barn", At = 625, Side = 4 },
-		{ Kind = "Cottage", At = 672, Side = -4 },
-		{ Kind = "Cottage", At = 715, Side = 9 },
-		{ Kind = "Barn", At = 768, Side = -6 },
-		{ Kind = "Windmill", At = 818, Side = -2 },
-		{ Kind = "Cottage", At = 862, Side = 8 },
-		{ Kind = "Barn", At = 912, Side = 3 },
-		{ Kind = "Cottage", At = 960, Side = -8 },
-		{ Kind = "Barn", At = 1008, Side = 5 },
+	Pieces = {
+		{ { Length = 170, Turn = 50 }, { Length = 60 } },
+		{ { Length = 200, Turn = -75 }, { Length = 50 } },
+		{ { Length = 180, Turn = 60 }, { Length = 60 } },
+		{ { Length = 150, Turn = -45 }, { Length = 90 } },
+		{ { Length = 140, Turn = 30 }, { Length = 140, Turn = -30 } },
+		{ { Length = 200, Turn = 45 }, { Length = 200, Turn = -45 }, { Length = 40 } },
+		{ { Length = 130 } },
 	},
+	Length = NumberRange.new(2900, 3600),
+	Kinds = { "Cottage", "Cottage", "Barn", "Barn", "Windmill" },
+	Gap = NumberRange.new(52, 76),
+	ToughShare = 0.25,
+	SuperToughShare = 0.12,
+	HotelGap = NumberRange.new(150, 240),
 	GroundColor = rgb(134, 184, 84),
 	GroundMaterial = Enum.Material.Grass,
 	Scenery = {
@@ -95,4 +74,4 @@ local map: Types.Map = {
 	},
 }
 
-return map
+return theme

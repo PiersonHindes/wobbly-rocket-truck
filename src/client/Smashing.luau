@@ -17,10 +17,15 @@ local settings = Config.Smashing
 
 local SMASH_SHAKE = 0.3
 local COLLAPSE_SHAKE = 0.45
+local CRACKED = Color3.fromRGB(35, 30, 30)
 local SHAKE_RANGE = 90 -- buildings further away than this don't shake your camera
 
 -- Blocks this device has already broken, waiting for the server to agree.
 local guessed: { [BasePart]: boolean } = {}
+
+-- Tough blocks: how much damage this device has done, and when it last hit each one.
+type Hits = { damage: number, at: number }
+local tough: { [BasePart]: Hits } = {}
 
 local Smashing = {}
 
@@ -80,25 +85,66 @@ local function guessBroken(block: BasePart, push: Vector3)
 	end)
 end
 
+local function getNumber(block: BasePart, name: string, default: number): number
+	local value = block:GetAttribute(name)
+	return if type(value) == "number" then value else default
+end
+
+-- A tough block that took a hit but is still standing: darker, with a few chips flying off.
+local function showCrack(block: BasePart, push: Vector3)
+	block.Color = block.Color:Lerp(CRACKED, 0.35)
+	Rubble.chip(block, push)
+	Sounds.playAt("Crack", block.Position)
+end
+
+-- Works out whether this hit breaks the block, in the same way as the server.
+local function hit(block: BasePart, push: Vector3, isBoosting: boolean): boolean
+	local strength = getNumber(block, "Strength", 1)
+	if strength <= 1 then
+		guessBroken(block, push)
+		return true
+	end
+	local hits = tough[block]
+	if not hits then
+		hits = { damage = 0, at = -math.huge }
+		tough[block] = hits
+	end
+	if os.clock() - hits.at < settings.HitSeconds then
+		return false
+	end
+	hits.at = os.clock()
+	-- Friends may have hit it as well.
+	local before = math.max(hits.damage, getNumber(block, "Damage", 0))
+	hits.damage = before + (if isBoosting then settings.BoostPower else 1)
+	if hits.damage >= strength then
+		guessBroken(block, push)
+		return true
+	end
+	showCrack(block, push)
+	Effects.shake(SMASH_SHAKE)
+	return false
+end
+
 -- Called every physics step while you are driving.
-function Smashing.step(chassis: BasePart, deltaTime: number)
+function Smashing.step(chassis: BasePart, deltaTime: number, isBoosting: boolean)
 	local velocity = chassis.AssemblyLinearVelocity
 	-- Look slightly ahead, so blocks give way before the bulldozer bumps to a stop.
 	local reach = settings.DriverReach + velocity.Magnitude * deltaTime * 1.5
 	local hits = 0
 	for _, block in SmashZone.getBlocks(chassis:GetPivot(), reach) do
 		if not isBroken(block) and not guessed[block] then
-			guessBroken(block, velocity)
-			hits += 1
+			if hit(block, velocity, isBoosting) then
+				hits += 1
+			end
 		end
 	end
 
-	-- Each block takes a bite out of your speed, so a building feels solid.
 	if hits > 0 then
 		Sounds.playAt("Crash", chassis.Position)
 		Effects.shake(SMASH_SHAKE)
 	end
-	if hits > 0 and velocity.Magnitude > settings.SlowestSpeed then
+	-- Each block takes a bite out of your speed, so a building feels solid. A boost ploughs on.
+	if hits > 0 and not isBoosting and velocity.Magnitude > settings.SlowestSpeed then
 		local kept = velocity.Magnitude * (1 - settings.SlowPerBlock) ^ hits
 		chassis.AssemblyLinearVelocity = velocity.Unit * math.max(kept, settings.SlowestSpeed)
 	end
@@ -111,6 +157,10 @@ function Smashing.start()
 	for _, building in buildings:GetChildren() do
 		watchBuilding(building)
 	end
+	CollectionService:GetInstanceRemovedSignal(SmashZone.BLOCK_TAG):Connect(function(block)
+		tough[block :: BasePart] = nil
+		guessed[block :: BasePart] = nil
+	end)
 	CollectionService:GetInstanceAddedSignal(SmashZone.BLOCK_TAG):Connect(watchBlock)
 	for _, block in CollectionService:GetTagged(SmashZone.BLOCK_TAG) do
 		watchBlock(block)

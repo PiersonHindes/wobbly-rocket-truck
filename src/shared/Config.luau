@@ -16,6 +16,14 @@ return {
 		TurnPower = 900, -- higher = turns start and stop more sharply
 	},
 
+	-- A burst of speed that also hits harder. Everyone gets the same one.
+	Boost = {
+		Speed = 64,
+		Seconds = 2.5,
+		RechargeSeconds = 9,
+		PerBlock = 0.025, -- share of a full charge you gain for each block you smash
+	},
+
 	Round = {
 		ResultSeconds = 7, -- how long the result shows before the vote
 		VoteSeconds = 10, -- how long everyone has to pick the next map
@@ -32,7 +40,7 @@ return {
 	Coins = {
 		BlocksPerCoin = 4, -- one coin for this many blocks you smash
 		TeamBlocksPerCoin = 10, -- everyone gets one for this many blocks the team smashes
-		MostTeamCoins = 40,
+		MostTeamCoins = 100,
 		Win = 40,
 		PerHeart = 8, -- for each heart left, if the truck makes it
 		HelpDistance = 60, -- drive this many studs in a round to share the team's coins
@@ -65,6 +73,9 @@ return {
 		SlowestSpeed = 12, -- smashing never slows you below this
 		DriverReach = 0.4, -- how far ahead of the bulldozer blocks break
 		ServerReach = 1, -- a little more generous, to allow for lag
+		HitSeconds = 0.35, -- pushing on a tough block hits it again this often
+		ServerHitSeconds = 0.28, -- a little quicker, to allow for lag
+		BoostPower = 3, -- a boosted hit counts as this many
 		GuessSeconds = 2, -- how long the server has to agree with a hit
 	},
 

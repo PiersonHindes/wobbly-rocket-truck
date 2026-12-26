@@ -1,10 +1,16 @@
 --!strict
--- Every map in the game. To add one, make a file beside this one and add it to the list.
+-- Every map theme in the game, and the maps made from them.
+-- A finished map's id is its theme and a number, like "BigCity#4821". That short name is all
+-- the server sends; each device builds the same map from it.
+local MapBuilder = require(script.Parent.MapBuilder)
 local Types = require(script.Types)
 
 export type Map = Types.Map
+export type Theme = Types.Theme
 
-local list: { Map } = {
+local LARGEST_SEED = 1000000
+
+local themes: { Theme } = {
 	require(script.ToyTown),
 	require(script.WindingHills),
 	require(script.BigCity),
@@ -14,20 +20,40 @@ local list: { Map } = {
 
 local Maps = {}
 
-Maps.List = list
+Maps.Themes = themes
 
-local byId: { [string]: Map } = {}
-for _, map in list do
-	byId[map.Id] = map
+local byId: { [string]: Theme } = {}
+for _, theme in themes do
+	byId[theme.Id] = theme
 end
 
-function Maps.exists(id: unknown): boolean
-	return type(id) == "string" and byId[id] ~= nil
+-- Only the latest map is kept, because there is only ever one.
+local latest: Map? = nil
+
+function Maps.exists(themeId: unknown): boolean
+	return type(themeId) == "string" and byId[themeId] ~= nil
 end
 
--- Unknown names give the first map, so nothing breaks halfway through an update.
+-- Unknown names give the first theme, so nothing breaks halfway through an update.
+function Maps.getTheme(themeId: unknown): Theme
+	return if type(themeId) == "string" and byId[themeId] then byId[themeId] else themes[1]
+end
+
+-- The finished map with this id.
 function Maps.get(id: unknown): Map
-	return if type(id) == "string" and byId[id] then byId[id] else list[1]
+	if latest and latest.Id == id then
+		return latest
+	end
+	local name = if type(id) == "string" then id else ""
+	local parts = string.split(name, "#")
+	local map = MapBuilder.build(Maps.getTheme(parts[1]), name, tonumber(parts[2]) or 1)
+	latest = map
+	return map
+end
+
+-- A brand new map in this theme.
+function Maps.create(theme: Theme, random: Random): Map
+	return Maps.get(`{theme.Id}#{random:NextInteger(1, LARGEST_SEED)}`)
 end
 
 return Maps

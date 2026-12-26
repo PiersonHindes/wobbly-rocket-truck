@@ -14,7 +14,9 @@ type Piece = {
 
 type Shape = { pieces: { Piece }, length: number }
 
-local shapes: { [string]: Shape } = {}
+-- Only the latest road is kept, because every round makes a new one.
+local latestId = ""
+local latestShape: Shape = { pieces = {}, length = 0 }
 
 local Road = {}
 
@@ -29,9 +31,8 @@ local function alongPiece(piece: Piece, distance: number): CFrame
 end
 
 local function getShape(map: Map): Shape
-	local existing = shapes[map.Id]
-	if existing then
-		return existing
+	if map.Id == latestId then
+		return latestShape
 	end
 	local pieces: { Piece } = {}
 	local cframe, distance = CFrame.new(map.Road.Start), 0
@@ -48,7 +49,7 @@ local function getShape(map: Map): Shape
 		distance += piece.length
 	end
 	local shape = { pieces = pieces, length = distance }
-	shapes[map.Id] = shape
+	latestId, latestShape = map.Id, shape
 	return shape
 end
 

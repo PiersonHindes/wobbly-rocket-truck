@@ -1,18 +1,16 @@
 --!strict
--- The first map: one straight, colourful street. Pierson tuned this one by hand, so the road,
--- the buildings and the four-second wait stay as they are.
+-- One long, straight, colourful street. It stays straight, and Pierson tuned the truck speed, the
+-- hearts and the four-second wait, so those stay as they are.
 local Types = require(script.Parent.Types)
 
 local rgb = Color3.fromRGB
 
-local map: Types.Map = {
+local theme: Types.Theme = {
 	Id = "ToyTown",
 	Name = "Toy Town",
 	Tagline = "One straight street. What could go wrong?",
 	CardColor = rgb(255, 150, 90),
 	Road = {
-		Start = Vector3.new(0, 0, 225),
-		Pieces = { { Length = 450 } },
 		Width = 52,
 		PavementWidth = 10,
 		Color = rgb(70, 72, 78),
@@ -20,30 +18,18 @@ local map: Types.Map = {
 		KerbColor = rgb(230, 226, 214),
 		LineColor = rgb(240, 220, 120),
 	},
-	StartAt = -7,
-	FinishAt = 435,
 	HeadStart = 4,
 	Pace = 1,
-	-- All of them block the middle of the road, where the truck will go.
-	Buildings = {
-		{ Kind = "ToyHouse", At = 95, Side = -6 },
-		{ Kind = "ToyHouse", At = 131, Side = 6 },
-		{ Kind = "ToyHouse", At = 167, Side = -4 },
-		{ Kind = "ToyHouse", At = 203, Side = 7 },
-		{ Kind = "ToyHouse", At = 239, Side = -7 },
-		{ Kind = "ToyHouse", At = 275, Side = 5 },
-		{ Kind = "ToyHouse", At = 311, Side = -6 },
-		{ Kind = "ToyHouse", At = 347, Side = 4 },
-		{ Kind = "ToyHouse", At = 383, Side = -7 },
-		{ Kind = "ToyHouse", At = 419, Side = 6 },
-
-		{ Kind = "ToyHouse", At = 149, Side = -12 },
-		{ Kind = "ToyHouse", At = 185, Side = 12 },
-		{ Kind = "ToyHouse", At = 221, Side = -12 },
-		{ Kind = "ToyHouse", At = 293, Side = 12 },
-		{ Kind = "ToyHouse", At = 329, Side = -12 },
-		{ Kind = "ToyHouse", At = 365, Side = 12 },
+	Pieces = {
+		{ { Length = 150 } },
+		{ { Length = 200 } },
 	},
+	Length = NumberRange.new(1800, 2200),
+	Kinds = { "ToyHouse" },
+	Gap = NumberRange.new(48, 78),
+	ToughShare = 0.22,
+	SuperToughShare = 0.08,
+	HotelGap = NumberRange.new(130, 220),
 	GroundColor = rgb(122, 194, 96),
 	GroundMaterial = Enum.Material.Grass,
 	Scenery = {
@@ -84,4 +70,4 @@ local map: Types.Map = {
 	},
 }
 
-return map
+return theme

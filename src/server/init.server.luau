@@ -3,6 +3,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Boosts = require(script.Boosts)
 local Buildings = require(script.Buildings)
 local Bulldozers = require(script.Bulldozers)
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -30,6 +31,7 @@ for _, player in Players:GetPlayers() do
 end
 
 World.load(World.getMap())
+Boosts.start()
 Buildings.start()
 Bulldozers.start()
 Wallets.start(Bulldozers.dress)

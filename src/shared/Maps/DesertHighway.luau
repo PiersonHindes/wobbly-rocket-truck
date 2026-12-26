@@ -1,26 +1,15 @@
 --!strict
--- The longest map: a wide, fast road past diners, motels, water towers and petrol stations.
+-- The longest theme: a wide, fast road past diners, motels, water towers and petrol stations.
 local Types = require(script.Parent.Types)
 
 local rgb = Color3.fromRGB
 
-local map: Types.Map = {
+local theme: Types.Theme = {
 	Id = "DesertHighway",
 	Name = "Desert Highway",
 	Tagline = "Long, wide and very, very hot.",
 	CardColor = rgb(240, 170, 80),
 	Road = {
-		Start = Vector3.new(0, 0, 740),
-		Pieces = {
-			{ Length = 200 },
-			{ Length = 230, Turn = 30 },
-			{ Length = 150 },
-			{ Length = 260, Turn = -55 },
-			{ Length = 170 },
-			{ Length = 240, Turn = 45 },
-			{ Length = 100 },
-			{ Length = 150, Turn = -20 },
-		},
 		Width = 68,
 		PavementWidth = 6,
 		Color = rgb(92, 84, 82),
@@ -28,34 +17,23 @@ local map: Types.Map = {
 		KerbColor = rgb(236, 208, 160),
 		LineColor = rgb(255, 226, 120),
 	},
-	StartAt = -7,
-	FinishAt = 1475,
 	HeadStart = 8,
-	Pace = 1,
-	Buildings = {
-		{ Kind = "Diner", At = 125, Side = -7 },
-		{ Kind = "PetrolStation", At = 185, Side = 8 },
-		{ Kind = "WaterTower", At = 245, Side = -3 },
-		{ Kind = "Motel", At = 305, Side = 6 },
-		{ Kind = "Diner", At = 365, Side = -10 },
-		{ Kind = "PetrolStation", At = 425, Side = 4 },
-		{ Kind = "Motel", At = 488, Side = -7 },
-		{ Kind = "WaterTower", At = 548, Side = 6 },
-		{ Kind = "Diner", At = 605, Side = 9 },
-		{ Kind = "Motel", At = 668, Side = -4 },
-		{ Kind = "PetrolStation", At = 730, Side = -9 },
-		{ Kind = "WaterTower", At = 790, Side = 2 },
-		{ Kind = "Diner", At = 850, Side = -6 },
-		{ Kind = "Motel", At = 912, Side = 8 },
-		{ Kind = "PetrolStation", At = 975, Side = 5 },
-		{ Kind = "WaterTower", At = 1035, Side = -6 },
-		{ Kind = "Diner", At = 1095, Side = 7 },
-		{ Kind = "Motel", At = 1158, Side = -8 },
-		{ Kind = "PetrolStation", At = 1220, Side = -3 },
-		{ Kind = "WaterTower", At = 1280, Side = 6 },
-		{ Kind = "Diner", At = 1340, Side = -5 },
-		{ Kind = "Motel", At = 1405, Side = 5 },
+	Pace = 0.9,
+	Pieces = {
+		{ { Length = 230, Turn = 30 }, { Length = 150 } },
+		{ { Length = 260, Turn = -55 }, { Length = 170 } },
+		{ { Length = 240, Turn = 45 }, { Length = 100 } },
+		{ { Length = 150, Turn = -20 }, { Length = 100 } },
+		{ { Length = 300, Turn = 50 }, { Length = 120 }, { Length = 300, Turn = -50 } },
+		{ { Length = 250 } },
+		{ { Length = 320 } },
 	},
+	Length = NumberRange.new(4000, 5000),
+	Kinds = { "Diner", "PetrolStation", "WaterTower", "Motel" },
+	Gap = NumberRange.new(70, 102),
+	ToughShare = 0.24,
+	SuperToughShare = 0.12,
+	HotelGap = NumberRange.new(180, 300),
 	GroundColor = rgb(226, 188, 126),
 	GroundMaterial = Enum.Material.Sand,
 	Scenery = {
@@ -87,4 +65,4 @@ local map: Types.Map = {
 	},
 }
 
-return map
+return theme

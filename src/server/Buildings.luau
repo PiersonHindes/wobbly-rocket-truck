@@ -6,6 +6,7 @@ local PhysicsService = game:GetService("PhysicsService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
+local Boosts = require(script.Parent.Boosts)
 local BuildingKinds = require(script.Parent.BuildingKinds)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Maps = require(ReplicatedStorage.Shared.Maps)
@@ -18,6 +19,8 @@ type Building = {
 	all: { BasePart },
 	groundBroken: number,
 	collapseAt: number,
+	strength: number, -- hits each block takes
+	isProtected: boolean, -- costs a heart if a player knocks it over
 	isCollapsing: boolean,
 }
 
@@ -26,13 +29,22 @@ type BlockInfo = {
 	isGround: boolean,
 	above: { BasePart }, -- the blocks this one helps to hold up
 	supports: { BasePart }, -- falls once all of these are broken
+	damage: number,
+	lastHits: { [Player]: number }, -- when each player last hit it
 }
 
 local settings = Config.Smashing
 local blockInfo: { [BasePart]: BlockInfo } = {}
 local isScoring = false
+local STEEL = Color3.fromRGB(150, 160, 175)
 -- Goes up at every reset, so a collapse left over from the last round knows to stop.
 local resetCount = 0
+
+local currentMap: Maps.Map? = nil
+local standing: { [number]: Building } = {} -- by place in the map's list, while it is in the world
+local isFinishedWith: { [number]: boolean } = {} -- already passed by the truck
+-- Who knocked over a protected building since the truck last asked
+local mistakes: { Player } = {}
 
 local folder = Instance.new("Folder")
 folder.Name = "Buildings"
@@ -66,6 +78,9 @@ local function collapse(building: Building, player: Player?)
 	local startedIn = resetCount
 	building.isCollapsing = true
 	building.model:SetAttribute("Collapsing", true) -- every device shows dust and plays a crash
+	if building.isProtected and player and isScoring then
+		table.insert(mistakes, player)
+	end
 	local gap = math.min(settings.CollapseGap, settings.CollapseSeconds / #building.all)
 	for _, block in building.all do
 		if not isBroken(block) then
@@ -86,9 +101,13 @@ function breakBlock(block: BasePart, player: Player?)
 	block:SetAttribute("By", if player then player.UserId else nil)
 	block:SetAttribute("Broken", true)
 	SmashZone.setBlockVisible(block, false)
-	addScore(player)
-
 	local building = info.building
+	if not building.isProtected then
+		addScore(player)
+		if player then
+			Boosts.add(player, Config.Boost.PerBlock)
+		end
+	end
 	if info.isGround then
 		building.groundBroken += 1
 	end
@@ -113,6 +132,25 @@ function breakBlock(block: BasePart, player: Player?)
 			end
 			breakBlock(above, player)
 		end)
+	end
+end
+
+-- One hit from a bulldozer. Tough blocks crack first, and hits from different players add up.
+local function hitBlock(block: BasePart, player: Player, power: number)
+	local info = blockInfo[block]
+	if not info or isBroken(block) then
+		return
+	end
+	local now = os.clock()
+	if now - (info.lastHits[player] or -math.huge) < settings.ServerHitSeconds then
+		return
+	end
+	info.lastHits[player] = now
+	info.damage += power
+	if info.damage >= info.building.strength or info.building.isCollapsing then
+		breakBlock(block, player)
+	else
+		block:SetAttribute("Damage", info.damage)
 	end
 end
 
@@ -171,12 +209,27 @@ local function makeBlock(
 	return block
 end
 
+-- Tough walls look like brick, and super tough ones like steel.
+local function toughen(block: BasePart, strength: number)
+	if strength >= 3 then
+		block.Material = Enum.Material.DiamondPlate
+		block.Color = block.Color:Lerp(STEEL, 0.55)
+	elseif strength == 2 then
+		block.Material = Enum.Material.Brick
+		block.Color = block.Color:Lerp(Color3.new(0, 0, 0), 0.18)
+	end
+	if strength > 1 then
+		block:SetAttribute("Strength", strength)
+	end
+end
+
 local function build(
 	base: CFrame,
 	kind: BuildingKinds.Kind,
 	style: BuildingKinds.Style,
-	word: string
-)
+	word: string,
+	strength: number
+): Building
 	local model = Instance.new("Model")
 	model.Name = "Building"
 	local building: Building = {
@@ -185,6 +238,8 @@ local function build(
 		all = {},
 		groundBroken = 0,
 		collapseAt = kind.CollapseAt or settings.CollapseAt,
+		strength = strength,
+		isProtected = kind.IsProtected == true,
 		isCollapsing = false,
 	}
 
@@ -216,7 +271,10 @@ local function build(
 					isGround = layerIndex == 1,
 					above = {},
 					supports = supports,
+					damage = 0,
+					lastHits = {},
 				}
+				toughen(block, strength)
 				for _, support in supports do
 					table.insert(blockInfo[support].above, block)
 				end
@@ -254,19 +312,17 @@ local function build(
 		block:AddTag(SmashZone.BLOCK_TAG)
 		block.Parent = model
 	end
+	model:SetAttribute("Strength", strength)
+	model:SetAttribute("IsProtected", building.isProtected)
 	model.Parent = folder
+	return building
 end
 
 -- Rubble bounces on the ground but passes through everything else, so it can't block anyone.
 local function setUpRubbleCollisions()
-	PhysicsService:RegisterCollisionGroup("Ground")
 	PhysicsService:RegisterCollisionGroup("Rubble")
 	PhysicsService:CollisionGroupSetCollidable("Rubble", "Default", false)
 	PhysicsService:CollisionGroupSetCollidable("Rubble", "Rubble", false)
-	local baseplate = Workspace:FindFirstChild("Baseplate")
-	if baseplate and baseplate:IsA("BasePart") then
-		baseplate.CollisionGroup = "Ground"
-	end
 end
 
 function Buildings.start()
@@ -275,20 +331,53 @@ end
 
 function Buildings.clear()
 	resetCount += 1
+	currentMap = nil
 	table.clear(blockInfo)
+	table.clear(standing)
+	table.clear(isFinishedWith)
+	table.clear(mistakes)
 	folder:ClearAllChildren()
 end
 
--- Puts up every building on this map, fresh.
+-- Long maps are too big for a phone to draw at once, so only the stretch between these two
+-- distances stands at any moment. Call it often, as the truck moves along.
+function Buildings.show(from: number, to: number)
+	local map = currentMap
+	if not map then
+		return
+	end
+	for index, spot in map.Buildings do
+		local building = standing[index]
+		if building and spot.At < from then
+			for _, block in building.all do
+				blockInfo[block] = nil
+			end
+			building.model:Destroy()
+			standing[index] = nil
+			isFinishedWith[index] = true
+		elseif not building and not isFinishedWith[index] and spot.At >= from and spot.At <= to then
+			local kind = BuildingKinds.get(spot.Kind)
+			local pick = spot.Style or index
+			local style = kind.Styles[(pick - 1) % #kind.Styles + 1]
+			local words = kind.Words or { "" }
+			local word = words[(pick - 1) % #words + 1]
+			local base = Road.getCFrame(map, spot.At, spot.Side)
+			standing[index] = build(base, kind, style, word, spot.Strength or 1)
+		end
+	end
+end
+
+-- Gets this map's buildings ready, fresh. Buildings.show puts them up.
 function Buildings.load(map: Maps.Map)
 	Buildings.clear()
-	for index, spot in map.Buildings do
-		local kind = BuildingKinds.get(spot.Kind)
-		local style = kind.Styles[(index - 1) % #kind.Styles + 1]
-		local words = kind.Words or { "" }
-		local word = words[(index - 1) % #words + 1]
-		build(Road.getCFrame(map, spot.At, spot.Side), kind, style, word)
-	end
+	currentMap = map
+end
+
+-- Everyone who knocked over a protected building since this was last called.
+function Buildings.takeMistakes(): { Player }
+	local taken = mistakes
+	mistakes = {}
+	return taken
 end
 
 -- Blocks only count towards scores during a race.
@@ -298,8 +387,9 @@ end
 
 -- Breaks whatever this player's bulldozer is touching.
 function Buildings.smash(player: Player, bulldozerPivot: CFrame)
+	local power = if Boosts.isBoosting(player) then settings.BoostPower else 1
 	for _, block in SmashZone.getBlocks(bulldozerPivot, settings.ServerReach) do
-		breakBlock(block, player)
+		hitBlock(block, player, power)
 	end
 end
 
@@ -310,7 +400,7 @@ function Buildings.crush(cframe: CFrame, size: Vector3): number
 	local hits = 0
 	for _, block in Workspace:GetPartBoundsInBox(cframe, size, crushParams) do
 		local info = blockInfo[block]
-		if info and not info.building.isCollapsing then
+		if info and not info.building.isCollapsing and not info.building.isProtected then
 			hits += 1
 			task.spawn(collapse, info.building, nil)
 		end

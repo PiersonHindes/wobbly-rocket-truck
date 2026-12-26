@@ -7,11 +7,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local Boosts = require(script.Parent.Boosts)
 local Buildings = require(script.Parent.Buildings)
 local BulldozerLook = require(ReplicatedStorage.Shared.BulldozerLook)
 local BulldozerModel = require(script.Parent.BulldozerModel)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Items = require(ReplicatedStorage.Shared.Items)
+local Road = require(ReplicatedStorage.Shared.Road)
 local Truck = require(script.Parent.Truck)
 local World = require(script.Parent.World)
 
@@ -37,8 +39,9 @@ local COLORS = {
 local CORRECTION_SECONDS = 0.4
 
 local check = Config.DriveCheck
-local allowedSpeed = Config.Bulldozer.ForwardSpeed * check.SpeedLeeway
-local maxAllowance = allowedSpeed * check.LagSeconds
+local normalSpeed = Config.Bulldozer.ForwardSpeed * check.SpeedLeeway
+local boostSpeed = Config.Boost.Speed * check.SpeedLeeway
+local maxAllowance = normalSpeed * check.LagSeconds
 
 local entries: { [Player]: Entry } = {}
 local slots: { [Player]: number } = {}
@@ -207,8 +210,12 @@ local function checkEntry(player: Player, entry: Entry, elapsed: number): boolea
 	local cframe = entry.bulldozer.model:GetPivot()
 	local moved = (cframe.Position - entry.lastGoodCFrame.Position) * Vector3.new(1, 0, 1)
 
-	entry.travelAllowance = math.min(maxAllowance, entry.travelAllowance + allowedSpeed * elapsed)
-		- moved.Magnitude
+	local isBoosting = Boosts.isBoosting(player, check.LagSeconds)
+	local speed = if isBoosting then boostSpeed else normalSpeed
+	entry.travelAllowance = math.min(
+		speed * check.LagSeconds,
+		entry.travelAllowance + speed * elapsed
+	) - moved.Magnitude
 
 	entry.flippedFor = if cframe.UpVector.Y < 0.3 then entry.flippedFor + elapsed else 0
 
@@ -243,6 +250,16 @@ end
 function Bulldozers.getDriven(player: Player): number
 	local entry = entries[player]
 	return if entry then entry.driven else 0
+end
+
+-- How far along the road the leading bulldozer is.
+function Bulldozers.getFurthest(): number
+	local furthest = 0
+	for _, entry in entries do
+		local along = Road.getNearest(World.getMap(), entry.lastGoodCFrame.Position)
+		furthest = math.max(furthest, along)
+	end
+	return furthest
 end
 
 -- Everyone goes back to their parking spot, in their seat, ready for the next round.

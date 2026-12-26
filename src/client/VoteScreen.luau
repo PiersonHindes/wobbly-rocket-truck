@@ -84,7 +84,7 @@ function VoteScreen.start(gui: ScreenGui)
 		for index, card in cards do
 			local id = status:GetAttribute(`Choice{index}`)
 			card.button.Visible = Maps.exists(id)
-			local map = Maps.get(id)
+			local map = Maps.getTheme(id)
 			card.button.BackgroundColor3 = map.CardColor
 			Ui.setText(card.name, map.Name)
 			Ui.setText(card.tagline, map.Tagline)

@@ -4,6 +4,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 local Smashing = require(script.Parent:WaitForChild("Smashing"))
@@ -19,6 +20,12 @@ local Driving = {}
 function Driving.getChassis(): BasePart?
 	local chassis = currentSeat and currentSeat.AssemblyRootPart
 	return if chassis and chassis.Name == "Chassis" then chassis else nil
+end
+
+-- Whether your boost is running. The server says when it ends.
+function Driving.isBoosting(): boolean
+	local untilTime = Players.LocalPlayer:GetAttribute("BoostUntil")
+	return type(untilTime) == "number" and Workspace:GetServerTimeNow() < untilTime
 end
 
 -- A thumbstick pushed diagonally only reaches about 0.7 each way, but W + D gives a full 1 and 1.
@@ -51,7 +58,10 @@ local function setSpeeds(seat: VehicleSeat, throttle: number, steer: number)
 	if not (drive and drive:IsA("LinearVelocity") and turn and turn:IsA("AngularVelocity")) then
 		return
 	end
-	local topSpeed = if throttle >= 0 then settings.ForwardSpeed else settings.ReverseSpeed
+	local topSpeed = settings.ReverseSpeed
+	if throttle >= 0 then
+		topSpeed = if Driving.isBoosting() then Config.Boost.Speed else settings.ForwardSpeed
+	end
 	-- Forward is -Z, and turning right is a negative turn around Y.
 	drive.VectorVelocity = Vector3.new(0, 0, -throttle * topSpeed)
 	turn.AngularVelocity = Vector3.new(0, -steer * turnSpeed, 0)
@@ -76,7 +86,7 @@ function Driving.start()
 			setSpeeds(seat, throttle, currentSteer)
 			local chassis = Driving.getChassis()
 			if chassis then
-				Smashing.step(chassis, deltaTime)
+				Smashing.step(chassis, deltaTime, Driving.isBoosting())
 			end
 		else
 			currentSteer = 0

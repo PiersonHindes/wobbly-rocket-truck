@@ -17,13 +17,18 @@ local ROAD_BEFORE, ROAD_AFTER = 30, 70 -- the road carries on past both ends
 local DASH_GAP = 20
 local DASH = Vector3.new(0.8, 0.1, 8)
 local TILE = 4 -- squares on the finish line
-local BATCH = 60 -- props to build before letting the screen update
+-- Only the stretch of road around the camera is drawn, so long maps stay smooth on a phone.
+local CHUNK = 120 -- studs of road built at a time
+local SEE_BEHIND, SEE_AHEAD = 260, 900
+local HOTEL_GAP = 20 -- scenery keeps this far from Puppy Hotels
+
+type Chunk = { folder: Folder, tall: { Props.Tall } }
 
 local folder: Folder? = nil
+local shownMap: Maps.Map? = nil
+local chunks: { [number]: Chunk } = {}
 local snowCloud: Part? = nil
 local tallProps: { Props.Tall } = {}
--- Goes up with every map, so an unfinished build knows to stop.
-local buildCount = 0
 
 local MapView = {}
 
@@ -52,13 +57,13 @@ local function paintStrip(
 	sideways: number,
 	width: number,
 	thickness: number,
-	color: Color3
+	color: Color3,
+	from: number,
+	finish: number
 )
 	local function pointAt(distance: number): Vector3
 		return Road.getCFrame(map, distance, sideways).Position
 	end
-	local finish = Road.getLength(map) + ROAD_AFTER
-	local from = -ROAD_BEFORE
 	while from < finish do
 		local look = Road.getCFrame(map, from).LookVector
 		local to = math.min(from + BEND_STEP, finish)
@@ -140,65 +145,90 @@ local function buildFinishArch(map: Maps.Map, parent: Instance)
 	gui.Parent = banner
 end
 
-local function paintRoad(map: Maps.Map, parent: Instance)
+local function paintRoad(map: Maps.Map, parent: Instance, from: number, to: number)
 	local road = map.Road
-	paintStrip(map, parent, "Road", 0, road.Width, 0.1, road.Color)
+	paintStrip(map, parent, "Road", 0, road.Width, 0.1, road.Color, from, to)
 	for _, side in { -1, 1 } do
 		local pavement = side * (road.Width + road.PavementWidth) / 2
-		paintStrip(map, parent, "Pavement", pavement, road.PavementWidth, 0.2, road.PavementColor)
-		paintStrip(map, parent, "Kerb", side * (road.Width / 2 + 0.6), 1.2, 0.35, road.KerbColor)
+		local width = road.PavementWidth
+		paintStrip(map, parent, "Pavement", pavement, width, 0.2, road.PavementColor, from, to)
+		local kerb = side * (road.Width / 2 + 0.6)
+		paintStrip(map, parent, "Kerb", kerb, 1.2, 0.35, road.KerbColor, from, to)
 	end
-	for distance = DASH_GAP / 2, Road.getLength(map) + ROAD_AFTER, DASH_GAP do
-		local spot = Road.getCFrame(map, distance) * CFrame.new(0, 0.1, 0)
-		paint(parent, "Dash", DASH, spot, road.LineColor)
+	for distance = DASH_GAP / 2, to - 0.01, DASH_GAP do
+		if distance >= from then
+			local spot = Road.getCFrame(map, distance) * CFrame.new(0, 0.1, 0)
+			paint(parent, "Dash", DASH, spot, road.LineColor)
+		end
 	end
-	paintFinish(map, parent)
-	buildFinishArch(map, parent)
+	if map.FinishAt >= from and map.FinishAt < to then
+		paintFinish(map, parent)
+		buildFinishArch(map, parent)
+	end
 end
 
-local function placeScenery(map: Maps.Map, parent: Instance, buildNumber: number)
-	local random = Random.new(7) -- the same every time, so friends see the same trees
-	local edge = map.Road.Width / 2 + map.Road.PavementWidth
-	local length = Road.getLength(map)
-	local built = 0
-
-	local function place(rule: Types.SceneryRule, distance: number, side: number)
-		local out = edge + rule.Out + random:NextNumber(0, rule.Spread or 0)
-		local spot = Road.getCFrame(map, distance, side * out)
-		-- On the inside of a bend, this could land on another part of the road.
-		local _, away = Road.getNearest(map, spot.Position)
-		if distance >= 0 and distance <= length and away < out - 1 then
-			return
+local function isByHotel(map: Maps.Map, distance: number, side: number): boolean
+	for _, spot in map.Buildings do
+		local isHotel = math.abs(spot.Side) > map.Road.Width / 2
+		if isHotel and spot.Side * side > 0 and math.abs(spot.At - distance) < HOTEL_GAP then
+			return true
 		end
-		local scale = if rule.Scale then random:NextNumber(rule.Scale.Min, rule.Scale.Max) else 1
-		local color = if rule.Colors then rule.Colors[random:NextInteger(1, #rule.Colors)] else nil
-		-- Turn to face the road.
-		local facing = spot * CFrame.Angles(0, side * math.pi / 2, 0)
-		local look = { scale = scale, color = color, random = random }
-		local tall = Props.build(rule.Prop, facing, look, parent)
-		if tall then
-			table.insert(tallProps, tall)
-		end
-		built += 1
 	end
+	return false
+end
 
-	for _, rule in map.Scenery do
-		local isLeft = false
-		for distance = rule.Offset or 0, length + ROAD_AFTER, rule.Every do
+local function placeProp(
+	map: Maps.Map,
+	parent: Instance,
+	tall: { Props.Tall },
+	rule: Types.SceneryRule,
+	random: Random,
+	distance: number,
+	side: number
+)
+	local edge = map.Road.Width / 2 + map.Road.PavementWidth
+	local out = edge + rule.Out + random:NextNumber(0, rule.Spread or 0)
+	local spot = Road.getCFrame(map, distance, side * out)
+	-- On the inside of a bend, this could land on another part of the road.
+	local _, away = Road.getNearest(map, spot.Position)
+	if distance >= 0 and distance <= Road.getLength(map) and away < out - 1 then
+		return
+	end
+	if out < edge + 24 and isByHotel(map, distance, side) then
+		return
+	end
+	local scale = if rule.Scale then random:NextNumber(rule.Scale.Min, rule.Scale.Max) else 1
+	local color = if rule.Colors then rule.Colors[random:NextInteger(1, #rule.Colors)] else nil
+	-- Turn to face the road.
+	local facing = spot * CFrame.Angles(0, side * math.pi / 2, 0)
+	local look = { scale = scale, color = color, random = random }
+	local prop = Props.build(rule.Prop, facing, look, parent)
+	if prop then
+		table.insert(tall, prop)
+	end
+end
+
+local function placeScenery(
+	map: Maps.Map,
+	parent: Instance,
+	tall: { Props.Tall },
+	from: number,
+	to: number
+)
+	for ruleIndex, rule in map.Scenery do
+		local first = rule.Offset or 0
+		local start = math.max(0, math.ceil((from - first) / rule.Every))
+		for index = start, math.floor((to - 0.01 - first) / rule.Every) do
+			local distance = first + index * rule.Every
+			-- The same every time, so friends see the same trees.
+			local random = Random.new(ruleIndex * 10007 + index)
 			local sides = rule.Sides or "Both"
-			isLeft = not isLeft
+			local isLeft = index % 2 == 0
 			if sides ~= "Right" and (sides ~= "Alternate" or isLeft) then
-				place(rule, distance, -1)
+				placeProp(map, parent, tall, rule, random, distance, -1)
 			end
 			if sides ~= "Left" and (sides ~= "Alternate" or not isLeft) then
-				place(rule, distance, 1)
-			end
-			if built >= BATCH then
-				built = 0
-				task.wait()
-				if buildCount ~= buildNumber then
-					return
-				end
+				placeProp(map, parent, tall, rule, random, distance, 1)
 			end
 		end
 	end
@@ -268,22 +298,72 @@ local function setWeather(map: Maps.Map)
 	end
 end
 
+-- Collects the tall scenery from every chunk that is up, for the camera.
+local function listTallProps()
+	table.clear(tallProps)
+	for _, chunk in chunks do
+		table.move(chunk.tall, 1, #chunk.tall, #tallProps + 1, tallProps)
+	end
+end
+
+local function buildChunk(map: Maps.Map, parent: Instance, index: number)
+	local from = index * CHUNK
+	local to = math.min(from + CHUNK, Road.getLength(map) + ROAD_AFTER)
+	local created = Instance.new("Folder")
+	created.Name = `Chunk{index}`
+	local tall: { Props.Tall } = {}
+	paintRoad(map, created, math.max(from, -ROAD_BEFORE), to)
+	placeScenery(map, created, tall, from, to)
+	created.Parent = parent
+	chunks[index] = { folder = created, tall = tall }
+end
+
+-- Builds at most one missing chunk, nearest first, and drops any that are far away.
+local function updateChunks(map: Maps.Map, parent: Instance, at: number)
+	local last = math.ceil((Road.getLength(map) + ROAD_AFTER) / CHUNK) - 1
+	local low = math.max(-1, (at - SEE_BEHIND) // CHUNK)
+	local high = math.min(last, (at + SEE_AHEAD) // CHUNK)
+	local hasChanged = false
+	for index, chunk in chunks do
+		if index < low or index > high then
+			chunk.folder:Destroy()
+			chunks[index] = nil
+			hasChanged = true
+		end
+	end
+	local best: number? = nil
+	for index = low, high do
+		local middle = (index + 0.5) * CHUNK
+		if
+			not chunks[index]
+			and (not best or math.abs(middle - at) < math.abs((best + 0.5) * CHUNK - at))
+		then
+			best = index
+		end
+	end
+	if best then
+		buildChunk(map, parent, best)
+		hasChanged = true
+	end
+	if hasChanged then
+		listTallProps()
+	end
+end
+
 local function show(map: Maps.Map)
-	buildCount += 1
 	if folder then
 		folder:Destroy()
 	end
+	table.clear(chunks)
 	table.clear(tallProps)
-
 	local created = Instance.new("Folder")
 	created.Name = "Map"
 	created:SetAttribute("Id", map.Id)
 	folder = created
+	shownMap = map
 	setLight(map)
 	setWeather(map)
-	paintRoad(map, created)
 	created.Parent = Workspace
-	placeScenery(map, created, buildCount)
 end
 
 -- Scenery tall enough to hide a bulldozer, for the camera to fade.
@@ -296,13 +376,17 @@ function MapView.start()
 	local shownId: string? = nil
 	local function update()
 		local id = status:GetAttribute("Map")
-		if Maps.exists(id) and id ~= shownId then
+		if type(id) == "string" and id ~= shownId then
 			shownId = id
 			show(Maps.get(id))
 		end
 	end
 	RunService.PreRender:Connect(function()
 		local camera = Workspace.CurrentCamera
+		if camera and shownMap and folder then
+			local at = Road.getNearest(shownMap, camera.CFrame.Position)
+			updateChunks(shownMap, folder, at)
+		end
 		if snowCloud and camera then
 			local look = camera.CFrame.LookVector * Vector3.new(1, 0, 1) * 60
 			snowCloud.Position = camera.CFrame.Position + look + Vector3.new(0, 14, 0)
