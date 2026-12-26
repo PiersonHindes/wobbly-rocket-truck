@@ -41,8 +41,8 @@ local function getLook(map: Types.Map): Look
 		look.ClockTime = 18.75 -- just after dark, while the sky is still deep blue
 		look.Latitude = 10
 		look.Brightness = 1.2
-		look.Ambient = rgb(92, 102, 150)
-		look.OutdoorAmbient = rgb(112, 126, 186)
+		look.Ambient = rgb(66, 74, 120)
+		look.OutdoorAmbient = rgb(82, 94, 152)
 		look.HazeColor = rgb(80, 92, 160)
 		look.HazeDensity = 0.32
 		look.Tint = rgb(220, 228, 255)
