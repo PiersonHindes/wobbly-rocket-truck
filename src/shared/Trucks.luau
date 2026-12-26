@@ -67,13 +67,13 @@ local list: { Truck } = {
 		Tagline = "Two rockets. Twice the bad idea.",
 		Speed = 36,
 		Hearts = 4,
-		ExtraWait = 0,
+		ExtraWait = 1.5,
 		HitSize = Vector3.new(6.4, 7, 31),
 		Wobble = 2,
-		WeaveWidth = 19,
+		WeaveWidth = 17,
 		SwerveMin = 75,
 		SwerveMax = 115,
-		SwerveChange = 16,
+		SwerveChange = 14,
 	},
 }
 

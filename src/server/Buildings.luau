@@ -171,7 +171,12 @@ local function makeBlock(
 	return block
 end
 
-local function build(base: CFrame, kind: BuildingKinds.Kind, style: BuildingKinds.Style)
+local function build(
+	base: CFrame,
+	kind: BuildingKinds.Kind,
+	style: BuildingKinds.Style,
+	word: string
+)
 	local model = Instance.new("Model")
 	model.Name = "Building"
 	local building: Building = {
@@ -242,7 +247,7 @@ local function build(base: CFrame, kind: BuildingKinds.Kind, style: BuildingKind
 			part.CFrame = block.CFrame * offset
 			part.Parent = block
 			return part
-		end)
+		end, word)
 	end
 
 	for _, block in building.all do
@@ -280,7 +285,9 @@ function Buildings.load(map: Maps.Map)
 	for index, spot in map.Buildings do
 		local kind = BuildingKinds.get(spot.Kind)
 		local style = kind.Styles[(index - 1) % #kind.Styles + 1]
-		build(Road.getCFrame(map, spot.At, spot.Side), kind, style)
+		local words = kind.Words or { "" }
+		local word = words[(index - 1) % #words + 1]
+		build(Road.getCFrame(map, spot.At, spot.Side), kind, style, word)
 	end
 end
 

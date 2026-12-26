@@ -48,8 +48,8 @@ local map: Types.Map = {
 		{ Kind = "Tower", At = 858, Side = -3 },
 		{ Kind = "Office", At = 898, Side = 6 },
 	},
-	GroundColor = rgb(128, 134, 142),
-	GroundMaterial = Enum.Material.Pavement,
+	GroundColor = rgb(172, 176, 184),
+	GroundMaterial = Enum.Material.SmoothPlastic,
 	Scenery = {
 		{ Prop = "Lamp", Every = 44, Out = -10.5, Offset = 20 },
 		{

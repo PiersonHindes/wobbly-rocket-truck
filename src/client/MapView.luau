@@ -223,6 +223,7 @@ local function setLight(map: Maps.Map)
 	Lighting.Brightness = light.Brightness
 	Lighting.Ambient = light.Ambient
 	Lighting.OutdoorAmbient = light.OutdoorAmbient
+	Lighting.EnvironmentSpecularScale = 0 -- stops flat roads glaring in the sun
 
 	local haze = getEffect("Atmosphere") :: Atmosphere
 	haze.Color = light.HazeColor

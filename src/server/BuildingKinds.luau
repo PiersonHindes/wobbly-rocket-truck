@@ -32,8 +32,9 @@ export type Blocks = { { { BasePart } } } -- blocks[layer][column][row]
 export type Kind = {
 	Layers: { Layer },
 	Styles: { Style },
+	Words: { string }?, -- for signs; buildings take turns with them
 	CollapseAt: number?, -- share of ground blocks that must go; the usual one is in Config
-	Decorate: ((blocks: Blocks, style: Style, add: AddDetail) -> ())?,
+	Decorate: ((blocks: Blocks, style: Style, add: AddDetail, word: string) -> ())?,
 }
 
 local rgb = Color3.fromRGB
@@ -76,6 +77,17 @@ local function addWindows(
 	end
 end
 
+-- A sloping stripy shade over one ground block, on the side players arrive from.
+local function addAwning(block: BasePart, color: Color3, add: AddDetail)
+	local width = block.Size.X
+	for stripe = 0, 3 do
+		local x = (stripe - 1.5) * width / 4
+		local spot = CFrame.new(x, 2.2, block.Size.Z / 2 + 1.1) * CFrame.Angles(0.35, 0, 0)
+		local stripeColor = if stripe % 2 == 0 then color else CREAM
+		add(block, "Awning", Vector3.new(width / 4, 0.3, 2.6), spot, stripeColor)
+	end
+end
+
 local Kinds: { [string]: Kind } = {}
 
 Kinds.ToyHouse = {
@@ -91,9 +103,25 @@ Kinds.ToyHouse = {
 		{ Wall = rgb(160, 200, 145), Roof = rgb(80, 110, 80) },
 		{ Wall = rgb(215, 165, 200), Roof = rgb(115, 75, 110) },
 	},
-	Decorate = function(blocks, _, add)
+	Words = { "TOYS", "CAKES", "BOOKS", "PIZZA", "BIKES", "SWEETS", "PETS" },
+	Decorate = function(blocks, style, add, word)
 		addWindows(blocks, 1, Vector3.new(2.8, 4, 0.3), GLASS, add)
 		addWindows(blocks, 2, Vector3.new(2.8, 4, 0.3), GLASS, add)
+		add(blocks[1][2][2], "Door", Vector3.new(3.2, 6, 0.5), CFrame.new(0, -1.2, 3.1), style.Roof)
+		add(blocks[1][2][2], "Knob", Vector3.new(0.4, 0.4, 0.3), CFrame.new(1, -1.4, 3.4), CREAM)
+		addAwning(blocks[1][1][2], style.Roof, add)
+		addAwning(blocks[1][3][2], style.Roof, add)
+		addAwning(blocks[1][4][2], style.Roof, add)
+		add(
+			blocks[3][4][1],
+			"Chimney",
+			Vector3.new(1.8, 3.4, 1.8),
+			CFrame.new(0.6, 2, -2),
+			style.Wall
+		)
+		local signSpot = CFrame.new(0, 2.4, 6)
+		local sign = add(blocks[3][2][1], "Sign", Vector3.new(9, 3, 0.6), signSpot, style.Roof)
+		write(sign, Enum.NormalId.Back, word, CREAM)
 	end,
 }
 
@@ -212,8 +240,15 @@ Kinds.Shop = {
 		{ Wall = rgb(230, 130, 100), Trim = CREAM, Roof = rgb(120, 70, 60) },
 		{ Wall = rgb(120, 180, 160), Trim = CREAM, Roof = rgb(60, 100, 90) },
 	},
-	Decorate = function(blocks, _, add)
+	Words = { "CAFE", "MARKET", "CINEMA", "BAKERY" },
+	Decorate = function(blocks, style, add, word)
 		decorateCity(blocks, GLASS, add)
+		for _, column in blocks[1] do
+			addAwning(column[2], style.Roof, add)
+		end
+		local roof = blocks[#blocks][1][1]
+		local sign = add(roof, "Sign", Vector3.new(14, 4, 0.7), CFrame.new(6, 2.6, 5.6), style.Roof)
+		write(sign, Enum.NormalId.Back, word, CREAM)
 	end,
 }
 
@@ -223,8 +258,15 @@ Kinds.Apartment = {
 		{ Wall = rgb(200, 110, 90), Trim = rgb(225, 205, 185), Roof = rgb(100, 65, 60) },
 		{ Wall = rgb(225, 190, 120), Trim = rgb(170, 120, 90), Roof = rgb(130, 90, 60) },
 	},
-	Decorate = function(blocks, _, add)
+	Decorate = function(blocks, style, add)
 		decorateCity(blocks, rgb(255, 235, 170), add)
+		for layer = 2, #blocks - 1 do
+			for _, column in blocks[layer] do
+				local size = Vector3.new(column[2].Size.X - 1.6, 1.2, 1.6)
+				add(column[2], "Balcony", size, CFrame.new(0, -2.6, 3.8), style.Trim)
+			end
+		end
+		add(blocks[1][2][2], "Door", Vector3.new(3.6, 6.4, 0.5), CFrame.new(0, -1, 3.2), style.Roof)
 	end,
 }
 
@@ -235,8 +277,11 @@ Kinds.Office = {
 		{ Wall = rgb(150, 130, 190), Trim = rgb(230, 225, 240), Roof = rgb(85, 70, 120) },
 	},
 	CollapseAt = 0.7,
-	Decorate = function(blocks, _, add)
+	Decorate = function(blocks, style, add)
 		decorateCity(blocks, rgb(190, 230, 250), add)
+		local top = blocks[#blocks][2][1]
+		add(top, "Machine", Vector3.new(5, 3, 5), CFrame.new(1, 2, 3), style.Trim)
+		add(top, "Fan", Vector3.new(3, 0.4, 3), CFrame.new(1, 3.6, 3), style.Roof)
 	end,
 }
 
