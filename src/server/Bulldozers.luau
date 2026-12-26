@@ -1,6 +1,7 @@
 --!strict
 -- Gives every player one bulldozer, and checks that nobody drives impossibly fast.
 -- The driver's own device moves the bulldozer (see src/client/Driving.luau).
+local PhysicsService = game:GetService("PhysicsService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -17,6 +18,7 @@ type Entry = {
 	lastGoodCFrame: CFrame,
 	travelAllowance: number,
 	flippedFor: number,
+	driver: Humanoid?,
 }
 
 local COLORS = {
@@ -96,8 +98,36 @@ local function seatPlayer(player: Player, entry: Entry)
 	end
 end
 
+-- Bulldozers pass through each other. Each one is moved by its own driver's device, so when two
+-- pushed against each other they used to get flung off the road.
+local function setUpCollisions()
+	local group = BulldozerModel.COLLISION_GROUP
+	PhysicsService:RegisterCollisionGroup(group)
+	PhysicsService:CollisionGroupSetCollidable(group, group, false)
+	PhysicsService:CollisionGroupSetCollidable(group, "Rubble", false)
+end
+
+local function setCharacterGroup(humanoid: Humanoid, group: string)
+	local character = humanoid.Parent
+	if character then
+		for _, part in character:GetDescendants() do
+			if part:IsA("BasePart") then
+				part.CollisionGroup = group
+			end
+		end
+	end
+end
+
 local function onOccupantChanged(player: Player, entry: Entry)
 	local occupant = entry.bulldozer.seat.Occupant
+	-- The driver passes through other bulldozers too, but is solid again on foot.
+	if entry.driver and entry.driver ~= occupant then
+		setCharacterGroup(entry.driver, "Default")
+	end
+	if occupant then
+		setCharacterGroup(occupant, BulldozerModel.COLLISION_GROUP)
+	end
+	entry.driver = occupant
 	entry.bulldozer.prompt.Enabled = occupant == nil
 	if occupant and Players:GetPlayerFromCharacter(occupant.Parent) ~= player then
 		occupant.Sit = false
@@ -119,6 +149,7 @@ local function giveBulldozer(player: Player, character: Model)
 		lastGoodCFrame = parkingSpot,
 		travelAllowance = maxAllowance,
 		flippedFor = 0,
+		driver = nil,
 	}
 	entries[player] = entry
 	bulldozer.chassis:SetNetworkOwner(player)
@@ -188,6 +219,7 @@ function Bulldozers.reset()
 end
 
 function Bulldozers.start()
+	setUpCollisions()
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	for _, player in Players:GetPlayers() do
 		task.spawn(onPlayerAdded, player)

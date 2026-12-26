@@ -20,6 +20,8 @@ local STEEL = Color3.fromRGB(190, 195, 200)
 
 local BulldozerModel = {}
 
+BulldozerModel.COLLISION_GROUP = "Bulldozer"
+
 local function setUpPart(
 	part: BasePart,
 	name: string,
@@ -33,6 +35,7 @@ local function setUpPart(
 	part.Color = color
 	part.Material = Enum.Material.SmoothPlastic
 	part.CustomPhysicalProperties = BODY_PHYSICS
+	part.CollisionGroup = BulldozerModel.COLLISION_GROUP
 end
 
 function BulldozerModel.build(ownerName: string, color: Color3): Bulldozer
