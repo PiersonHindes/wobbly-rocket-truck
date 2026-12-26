@@ -1,13 +1,13 @@
 --!strict
 -- Draws the road, finish line, scenery and light for the current map, on this device only.
 -- The server names the map; everything here comes from its description in src/shared/Maps.
-local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Maps = require(Shared:WaitForChild("Maps"))
+local Mood = require(script.Parent:WaitForChild("Mood"))
 local Props = require(script.Parent:WaitForChild("Props"))
 local Road = require(Shared:WaitForChild("Road"))
 local Types = require(Shared.Maps:WaitForChild("Types"))
@@ -19,15 +19,23 @@ local DASH = Vector3.new(0.8, 0.1, 8)
 local TILE = 4 -- squares on the finish line
 -- Only the stretch of road around the camera is drawn, so long maps stay smooth on a phone.
 local CHUNK = 120 -- studs of road built at a time
-local SEE_BEHIND, SEE_AHEAD = 260, 900
+local SIDE_STREET_GAP = 22 -- other scenery leaves this much room beside a side street
+local MOVING_DISTANCE = 420 -- moving scenery further away than this keeps still
+local SEE_BEHIND, SEE_AHEAD = 200, 740
 
-type Chunk = { folder: Folder, tall: { Props.Tall } }
+type Chunk = {
+	folder: Folder,
+	tall: { Props.Tall },
+	lamps: { Vector3 },
+	movers: { Props.Mover },
+}
 
 local folder: Folder? = nil
 local shownMap: Maps.Map? = nil
 local chunks: { [number]: Chunk } = {}
 local snowCloud: Part? = nil
 local tallProps: { Props.Tall } = {}
+local lamps: { Vector3 } = {}
 
 local MapView = {}
 
@@ -166,10 +174,46 @@ local function paintRoad(map: Maps.Map, parent: Instance, from: number, to: numb
 	end
 end
 
+local function isOnSide(rule: Types.SceneryRule, index: number, side: number): boolean
+	local sides = rule.Sides or "Both"
+	if sides == "Both" then
+		return true
+	elseif sides == "Alternate" then
+		return (index % 2 == 0) == (side == -1)
+	end
+	return (sides == "Left") == (side == -1)
+end
+
+-- Whether a side street has the space to run its whole length without meeting the road again.
+local function hasRoom(map: Maps.Map, distance: number, side: number, length: number): boolean
+	local edge = map.Road.Width / 2 + map.Road.PavementWidth
+	for out = edge + 40, edge + length + 40, 40 do
+		local _, away = Road.getNearest(map, Road.getCFrame(map, distance, side * out).Position)
+		if away < math.min(out - 14, 110) then
+			return false
+		end
+	end
+	return true
+end
+
+local function isBySideStreet(map: Maps.Map, distance: number, side: number): boolean
+	for _, rule in map.Scenery do
+		if rule.Length then
+			local index = math.round((distance - (rule.Offset or 0)) / rule.Every)
+			local middle = (rule.Offset or 0) + index * rule.Every
+			local isNear = math.abs(distance - middle) < SIDE_STREET_GAP
+			if isNear and index >= 0 and isOnSide(rule, index, side) then
+				return hasRoom(map, middle, side, rule.Length)
+			end
+		end
+	end
+	return false
+end
+
 local function placeProp(
 	map: Maps.Map,
 	parent: Instance,
-	tall: { Props.Tall },
+	chunk: Chunk,
 	rule: Types.SceneryRule,
 	random: Random,
 	distance: number,
@@ -183,24 +227,29 @@ local function placeProp(
 	if distance >= 0 and distance <= Road.getLength(map) and away < out - 1 then
 		return
 	end
-	local scale = if rule.Scale then random:NextNumber(rule.Scale.Min, rule.Scale.Max) else 1
-	local color = if rule.Colors then rule.Colors[random:NextInteger(1, #rule.Colors)] else nil
+	if rule.Length then
+		if not hasRoom(map, distance, side, rule.Length) then
+			return
+		end
+	elseif rule.Out > 0 and isBySideStreet(map, distance, side) then
+		return
+	end
 	-- Turn to face the road.
 	local facing = spot * CFrame.Angles(0, side * math.pi / 2, 0)
-	local look = { scale = scale, color = color, random = random }
-	local prop = Props.build(rule.Prop, facing, look, parent)
-	if prop then
-		table.insert(tall, prop)
+	local prop = Props.build(rule.Prop, facing, {
+		scale = if rule.Scale then random:NextNumber(rule.Scale.Min, rule.Scale.Max) else 1,
+		color = if rule.Colors then rule.Colors[random:NextInteger(1, #rule.Colors)] else nil,
+		random = random,
+		isDark = map.Time ~= "Day",
+		road = map.Road.Color,
+		line = map.Road.LineColor,
+	}, parent, chunk.lamps, chunk.movers)
+	if prop and not rule.Length then
+		table.insert(chunk.tall, prop)
 	end
 end
 
-local function placeScenery(
-	map: Maps.Map,
-	parent: Instance,
-	tall: { Props.Tall },
-	from: number,
-	to: number
-)
+local function placeScenery(map: Maps.Map, parent: Instance, chunk: Chunk, from: number, to: number)
 	for ruleIndex, rule in map.Scenery do
 		local first = rule.Offset or 0
 		local start = math.max(0, math.ceil((from - first) / rule.Every))
@@ -208,86 +257,96 @@ local function placeScenery(
 			local distance = first + index * rule.Every
 			-- The same every time, so friends see the same trees.
 			local random = Random.new(ruleIndex * 10007 + index)
-			local sides = rule.Sides or "Both"
-			local isLeft = index % 2 == 0
-			if sides ~= "Right" and (sides ~= "Alternate" or isLeft) then
-				placeProp(map, parent, tall, rule, random, distance, -1)
-			end
-			if sides ~= "Left" and (sides ~= "Alternate" or not isLeft) then
-				placeProp(map, parent, tall, rule, random, distance, 1)
+			for _, side in { -1, 1 } do
+				if isOnSide(rule, index, side) then
+					placeProp(map, parent, chunk, rule, random, distance, side)
+				end
 			end
 		end
 	end
 end
 
-local function getEffect(className: string): any
-	local name = `Map{className}`
-	local effect = Lighting:FindFirstChild(name)
-	if not effect then
-		local created = Instance.new(className :: any) :: Instance
-		created.Name = name
-		created.Parent = Lighting
-		return created
-	end
-	return effect
-end
+type Air = {
+	color: Color3,
+	size: number,
+	rate: number,
+	speed: NumberRange,
+	life: NumberRange,
+	glow: number,
+}
 
-local function setLight(map: Maps.Map)
-	local light = map.Lighting
-	Lighting.ClockTime = light.ClockTime
-	Lighting.GeographicLatitude = light.Latitude
-	Lighting.Brightness = light.Brightness
-	Lighting.Ambient = light.Ambient
-	Lighting.OutdoorAmbient = light.OutdoorAmbient
-	Lighting.EnvironmentSpecularScale = 0 -- stops flat roads glaring in the sun
+local AIR: { [string]: Air } = {
+	Snow = {
+		color = Color3.new(1, 1, 1),
+		size = 0.9,
+		rate = 60,
+		speed = NumberRange.new(14, 20),
+		life = NumberRange.new(3, 4),
+		glow = 0,
+	},
+	Leaves = {
+		color = Color3.fromRGB(235, 160, 70),
+		size = 0.8,
+		rate = 12,
+		speed = NumberRange.new(5, 9),
+		life = NumberRange.new(4, 6),
+		glow = 0,
+	},
+	Fireflies = {
+		color = Color3.fromRGB(235, 255, 130),
+		size = 0.55,
+		rate = 16,
+		speed = NumberRange.new(1, 4),
+		life = NumberRange.new(3, 5),
+		glow = 1,
+	},
+}
 
-	local haze = getEffect("Atmosphere") :: Atmosphere
-	haze.Color = light.HazeColor
-	haze.Decay = light.HazeColor
-	haze.Density = light.HazeDensity
-	haze.Haze = 1
-
-	local color = getEffect("ColorCorrectionEffect") :: ColorCorrectionEffect
-	color.TintColor = light.Tint
-	color.Saturation = light.Saturation
-	color.Contrast = light.Contrast
-end
-
--- Snow falls around the camera, so a few flakes look like a whole sky full.
+-- Snow, leaves or fireflies float around the camera, so a few look like a whole sky full.
 local function setWeather(map: Maps.Map)
-	local isSnowing = map.Weather == "Snow"
-	if isSnowing and not snowCloud then
-		local cloud = Instance.new("Part")
-		cloud.Name = "SnowCloud"
-		cloud.Anchored = true
-		cloud.CanCollide = false
-		cloud.CanTouch = false
-		cloud.CanQuery = false
-		cloud.Transparency = 1
-		cloud.Size = Vector3.new(130, 1, 130)
-		local snow = Instance.new("ParticleEmitter")
-		snow.Texture = "rbxasset://textures/particles/smoke_main.dds"
-		snow.EmissionDirection = Enum.NormalId.Bottom
-		snow.Rate = 60
-		snow.Lifetime = NumberRange.new(3, 4)
-		snow.Speed = NumberRange.new(14, 20)
-		snow.SpreadAngle = Vector2.new(15, 15)
-		snow.Size = NumberSequence.new(0.9)
-		snow.Transparency = NumberSequence.new(0.15)
-		snow.LightInfluence = 0.3
-		snow.Parent = cloud
-		cloud.Parent = Workspace
-		snowCloud = cloud
-	elseif not isSnowing and snowCloud then
+	if snowCloud then
 		snowCloud:Destroy()
 		snowCloud = nil
 	end
+	local name: string? = map.Weather
+	if map.Time == "Night" and name ~= "Snow" then
+		name = "Fireflies"
+	end
+	local air = if name then AIR[name] else nil
+	if not air then
+		return
+	end
+	local cloud = Instance.new("Part")
+	cloud.Name = "AirCloud"
+	cloud.Anchored = true
+	cloud.CanCollide = false
+	cloud.CanTouch = false
+	cloud.CanQuery = false
+	cloud.Transparency = 1
+	cloud.Size = Vector3.new(130, 1, 130)
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	emitter.Color = ColorSequence.new(air.color)
+	emitter.EmissionDirection = Enum.NormalId.Bottom
+	emitter.Rate = air.rate
+	emitter.Lifetime = air.life
+	emitter.Speed = air.speed
+	emitter.SpreadAngle = if air.glow > 0 then Vector2.new(80, 80) else Vector2.new(15, 15)
+	emitter.Size = NumberSequence.new(air.size)
+	emitter.Transparency = NumberSequence.new(0.15)
+	emitter.LightEmission = air.glow
+	emitter.LightInfluence = 0.3 * (1 - air.glow)
+	emitter.Parent = cloud
+	cloud.Parent = Workspace
+	snowCloud = cloud
 end
 
 -- Collects the tall scenery from every chunk that is up, for the camera.
 local function listTallProps()
 	table.clear(tallProps)
+	table.clear(lamps)
 	for _, chunk in chunks do
+		table.move(chunk.lamps, 1, #chunk.lamps, #lamps + 1, lamps)
 		table.move(chunk.tall, 1, #chunk.tall, #tallProps + 1, tallProps)
 	end
 end
@@ -297,11 +356,11 @@ local function buildChunk(map: Maps.Map, parent: Instance, index: number)
 	local to = math.min(from + CHUNK, Road.getLength(map) + ROAD_AFTER)
 	local created = Instance.new("Folder")
 	created.Name = `Chunk{index}`
-	local tall: { Props.Tall } = {}
+	local chunk: Chunk = { folder = created, tall = {}, lamps = {}, movers = {} }
 	paintRoad(map, created, math.max(from, -ROAD_BEFORE), to)
-	placeScenery(map, created, tall, from, to)
+	placeScenery(map, created, chunk, from, to)
 	created.Parent = parent
-	chunks[index] = { folder = created, tall = tall }
+	chunks[index] = chunk
 end
 
 -- Builds at most one missing chunk, nearest first, and drops any that are far away.
@@ -347,9 +406,28 @@ local function show(map: Maps.Map)
 	created:SetAttribute("Id", map.Id)
 	folder = created
 	shownMap = map
-	setLight(map)
+	Mood.set(map)
 	setWeather(map)
 	created.Parent = Workspace
+end
+
+-- Turns turbines, bobs balloons and so on, all in one go because that is much cheaper.
+local function moveScenery(near: Vector3)
+	local now = Workspace:GetServerTimeNow() % 10000
+	local parts: { BasePart } = {}
+	local places: { CFrame } = {}
+	for _, chunk in chunks do
+		for _, mover in chunk.movers do
+			if (mover.base.Position - near).Magnitude < MOVING_DISTANCE then
+				local base = mover.base * mover.motion(now)
+				for index, part in mover.parts do
+					table.insert(parts, part)
+					table.insert(places, base * mover.offsets[index])
+				end
+			end
+		end
+	end
+	Workspace:BulkMoveTo(parts, places, Enum.BulkMoveMode.FireCFrameChanged)
 end
 
 -- Scenery tall enough to hide a bulldozer, for the camera to fade.
@@ -372,10 +450,17 @@ function MapView.start()
 		if camera and shownMap and folder then
 			local at = Road.getNearest(shownMap, camera.CFrame.Position)
 			updateChunks(shownMap, folder, at)
+			moveScenery(camera.CFrame.Position)
+			Mood.lightStreet(shownMap.Time ~= "Day", lamps, camera.Focus.Position)
 		end
 		if snowCloud and camera then
+			-- Fireflies stay low, and everything else falls from above.
 			local look = camera.CFrame.LookVector * Vector3.new(1, 0, 1) * 60
-			snowCloud.Position = camera.CFrame.Position + look + Vector3.new(0, 14, 0)
+			local spot = camera.CFrame.Position + look
+			local isLow = shownMap ~= nil
+				and shownMap.Time == "Night"
+				and shownMap.Weather ~= "Snow"
+			snowCloud.Position = Vector3.new(spot.X, if isLow then 12 else spot.Y + 14, spot.Z)
 		end
 	end)
 	status:GetAttributeChangedSignal("Map"):Connect(update)

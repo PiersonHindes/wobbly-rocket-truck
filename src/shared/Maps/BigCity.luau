@@ -48,6 +48,24 @@ local theme: Types.Theme = {
 	GroundColor = rgb(172, 176, 184),
 	GroundMaterial = Enum.Material.SmoothPlastic,
 	Scenery = {
+		{
+			Prop = "CitySide",
+			Every = 270,
+			Out = 0,
+			Offset = 200,
+			Sides = "Alternate",
+			Length = 220,
+		},
+		{ Prop = "ParkedCar", Every = 58, Out = -7, Offset = 34, Sides = "Alternate" },
+		{
+			Prop = "Skyscraper",
+			Every = 52,
+			Out = 82,
+			Spread = 8,
+			Offset = 24,
+			Scale = NumberRange.new(1.2, 1.6),
+			Colors = { rgb(130, 150, 190), rgb(190, 160, 160), rgb(160, 175, 200) },
+		},
 		{ Prop = "Lamp", Every = 44, Out = -10.5, Offset = 20 },
 		{
 			Prop = "RoundTree",

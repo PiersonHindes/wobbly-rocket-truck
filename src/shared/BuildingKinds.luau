@@ -34,6 +34,9 @@ export type Kind = {
 	Styles: { Style },
 	Words: { string }?, -- for signs; buildings take turns with them
 	IsProtected: boolean?, -- the truck passes by, and knocking it over costs a heart
+	SideWindows: boolean?, -- also has windows round the sides
+	HasFlowers: boolean?, -- some windows get flower boxes
+	PlainWindows: boolean?, -- no frames, for wide bands of glass
 	CollapseAt: number?, -- share of ground blocks that must go; the usual one is in Config
 	Decorate: ((blocks: Blocks, style: Style, add: AddDetail, word: string) -> ())?,
 }
@@ -50,6 +53,7 @@ local function write(part: BasePart, face: Enum.NormalId, text: string, color: C
 	gui.Face = face
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	gui.PixelsPerStud = 20
+	gui.LightInfluence = 0 -- signs glow at night
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
@@ -92,6 +96,8 @@ end
 local Kinds: { [string]: Kind } = {}
 
 Kinds.ToyHouse = {
+	SideWindows = true,
+	HasFlowers = true,
 	Layers = {
 		{ Columns = 4, Rows = 2, Size = WALL, Color = "Wall", Checked = true },
 		{ Columns = 4, Rows = 2, Size = WALL, Color = "Wall", Checked = true },
@@ -127,6 +133,8 @@ Kinds.ToyHouse = {
 }
 
 Kinds.Cottage = {
+	SideWindows = true,
+	HasFlowers = true,
 	Layers = {
 		{ Columns = 3, Rows = 2, Size = WALL, Color = "Wall" },
 		{ Columns = 3, Rows = 2, Size = Vector3.new(6.6, 5, 7), Color = "Roof", Shape = "Gable" },
@@ -235,7 +243,55 @@ local function decorateCity(blocks: Blocks, glass: Color3, add: AddDetail)
 	end
 end
 
+-- The same walls as a toy house, with a tall pointed roof, so it takes the same work to smash.
+Kinds.ToyGable = {
+	SideWindows = true,
+	HasFlowers = true,
+	Layers = {
+		{ Columns = 4, Rows = 2, Size = WALL, Color = "Wall" },
+		{ Columns = 4, Rows = 2, Size = WALL, Color = "Upper" },
+		{ Columns = 4, Rows = 2, Size = Vector3.new(6.3, 6, 7), Color = "Roof", Shape = "Gable" },
+	},
+	Styles = {
+		{ Wall = rgb(245, 238, 222), Upper = rgb(235, 130, 110), Roof = rgb(95, 70, 85) },
+		{ Wall = rgb(250, 225, 160), Upper = rgb(120, 185, 175), Roof = rgb(175, 85, 65) },
+		{ Wall = rgb(190, 215, 235), Upper = rgb(245, 240, 230), Roof = rgb(65, 95, 135) },
+		{ Wall = rgb(235, 200, 215), Upper = rgb(170, 130, 190), Roof = rgb(90, 65, 105) },
+	},
+	Decorate = function(blocks, style, add)
+		addWindows(blocks, 1, Vector3.new(2.6, 3.4, 0.3), GLASS, add)
+		addWindows(blocks, 2, Vector3.new(2.6, 3.4, 0.3), GLASS, add)
+		add(blocks[1][3][2], "Door", Vector3.new(3.2, 6, 0.6), CFrame.new(0, -1.2, 3.2), style.Roof)
+		add(blocks[1][3][2], "Knob", Vector3.new(0.4, 0.4, 0.3), CFrame.new(1, -1.4, 3.6), CREAM)
+		local porch = CFrame.new(0, 2.2, 4.2) * CFrame.Angles(0.2, 0, 0)
+		add(blocks[1][3][2], "Porch", Vector3.new(4.6, 0.4, 2.6), porch, style.Roof)
+		add(blocks[1][3][2], "Step", Vector3.new(4, 0.5, 1.6), CFrame.new(0, -4, 3.9), CREAM)
+		-- Timber beams on the upper floor
+		for _, column in blocks[2] do
+			for _, row in { 1, 2 } do
+				local out = if row == 1 then -3.05 else 3.05
+				add(
+					column[row],
+					"Beam",
+					Vector3.new(0.5, 8.5, 0.3),
+					CFrame.new(-2.75, 0, out),
+					style.Roof
+				)
+			end
+		end
+		add(blocks[3][4][1], "Chimney", Vector3.new(1.8, 6, 1.8), CFrame.new(0, 2.4, 0), style.Wall)
+		add(
+			blocks[3][4][1],
+			"ChimneyTop",
+			Vector3.new(2.3, 0.6, 2.3),
+			CFrame.new(0, 5.4, 0),
+			style.Roof
+		)
+	end,
+}
+
 Kinds.Shop = {
+	PlainWindows = true,
 	Layers = cityLayers(4, 2, 2),
 	Styles = {
 		{ Wall = rgb(230, 130, 100), Trim = CREAM, Roof = rgb(120, 70, 60) },
@@ -254,6 +310,7 @@ Kinds.Shop = {
 }
 
 Kinds.Apartment = {
+	PlainWindows = true,
 	Layers = cityLayers(4, 2, 4),
 	Styles = {
 		{ Wall = rgb(200, 110, 90), Trim = rgb(225, 205, 185), Roof = rgb(100, 65, 60) },
@@ -272,6 +329,7 @@ Kinds.Apartment = {
 }
 
 Kinds.Office = {
+	PlainWindows = true,
 	Layers = cityLayers(4, 3, 5),
 	Styles = {
 		{ Wall = rgb(120, 150, 195), Trim = rgb(225, 228, 235), Roof = rgb(70, 85, 115) },
@@ -288,6 +346,7 @@ Kinds.Office = {
 
 -- Needs two passes, or two bulldozers at once.
 Kinds.Tower = {
+	PlainWindows = true,
 	Layers = cityLayers(5, 3, 6),
 	Styles = {
 		{ Wall = rgb(80, 170, 175), Trim = rgb(70, 80, 100), Roof = rgb(50, 95, 105) },
@@ -304,6 +363,7 @@ Kinds.Tower = {
 local CHROME = rgb(205, 212, 220)
 
 Kinds.Diner = {
+	PlainWindows = true,
 	Layers = {
 		{ Columns = 5, Rows = 2, Size = WALL, Color = "Wall" },
 		{ Columns = 5, Rows = 1, Size = Vector3.new(6, 1.6, 14), Color = "Roof" },
@@ -324,6 +384,7 @@ Kinds.Diner = {
 }
 
 Kinds.Motel = {
+	SideWindows = true,
 	Layers = {
 		{ Columns = 5, Rows = 2, Size = WALL, Color = "Wall", Checked = true },
 		{ Columns = 5, Rows = 2, Size = Vector3.new(6, 7.5, 6), Color = "Wall", Checked = true },
@@ -533,6 +594,8 @@ Kinds.Crane = {
 
 -- The one building nobody should touch. It looks the same on every map, so everyone learns it.
 Kinds.PuppyHotel = {
+	SideWindows = true,
+	HasFlowers = true,
 	IsProtected = true,
 	CollapseAt = 0.6, -- both rows have to go, so nobody does it by accident
 	Layers = {
@@ -578,6 +641,7 @@ Kinds.PuppyHotel = {
 local BuildingKinds = {}
 
 BuildingKinds.write = write
+BuildingKinds.GLASS = GLASS
 
 function BuildingKinds.get(name: string): Kind
 	return Kinds[name] or error(`There is no building kind called {name}`)

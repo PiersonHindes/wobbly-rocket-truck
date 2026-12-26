@@ -39,9 +39,12 @@ export type SceneryRule = {
 	Spread: number?, -- up to this much further out, at random
 	Offset: number?, -- studs along the road before the first one
 	Sides: ("Both" | "Left" | "Right" | "Alternate")?,
+	Length: number?, -- for side streets: how far they run away from the road, in studs
 	Scale: NumberRange?,
 	Colors: { Color3 }?,
 }
+
+export type Time = "Day" | "Sunset" | "Night"
 
 export type Lighting = {
 	ClockTime: number,
@@ -66,7 +69,7 @@ type Look = {
 	GroundColor: Color3,
 	GroundMaterial: Enum.Material,
 	Scenery: { SceneryRule },
-	Weather: "Snow"?,
+	Weather: ("Snow" | "Leaves")?,
 	Lighting: Lighting,
 }
 
@@ -85,6 +88,7 @@ export type Theme = Look & {
 -- One finished map, made from a theme.
 export type Map = Look & {
 	Theme: string,
+	Time: Time,
 	Seed: number,
 	Players: number, -- how many players it was made for
 	Road: Road,

@@ -26,6 +26,7 @@ Edit scripts here, not in Studio: Rojo overwrites Studio's copy. The game builds
 - Speeds, boost, camera, smashing, coins earned, vote time: `src/shared/Config.luau`
 - Sounds: the list at the top of `src/client/Sounds.luau`
 - Colours and style of the screen: `src/client/Ui.luau`
+- Day, sunset and night light: `src/client/Mood.luau`. How often each comes up is `pickTime` in `src/shared/MapBuilder.luau`
 
 ## How maps are made
 Every round gets a new map. `src/shared/MapBuilder.luau` joins short road pieces from a theme into one long road, then puts buildings and Puppy Hotels on it at random. It keeps things fair: the road can't cross itself, the first buildings are easy, two super tough ones never come in a row, and a Puppy Hotel only ever blocks half the road. The truck's route (`src/shared/TruckPath.luau`) is random too, but always takes the free half.
@@ -36,6 +37,8 @@ A map's id is its theme, a random number and the number of players, such as `Big
 
 Buildings take 1, 2 (tough, brick) or 3 (super tough, steel) hits per block. A boosted hit counts as 3, except on a Puppy Hotel.
 
+The server only makes plain building blocks. Each device adds windows, trim and signs (`src/client/BuildingView.luau`) to buildings near the camera, which keeps phones and the network fast.
+
 ## Add a map theme
 1. Copy a file in `src/shared/Maps/`, such as `WindingHills.luau`, and change its `Id` and `Name`.
 2. List some road `Pieces`. Each is a few stretches with a `Length` in studs, and `Turn` is how many degrees a stretch bends. The builder flips pieces left to right by itself.
@@ -43,7 +46,7 @@ Buildings take 1, 2 (tough, brick) or 3 (super tough, steel) hits per block. A b
 4. Add the file to the list in `src/shared/Maps/init.luau`.
 5. Play it twice: doing nothing should lose, and good driving should win. If it is too hard, make `Gap` bigger, lower the tough shares, raise `HeadStart` or lower `Pace`.
 
-New building types go in `src/server/BuildingKinds.luau`. New scenery goes in `src/client/Props.luau`.
+New building types go in `src/shared/BuildingKinds.luau`. New scenery goes in `src/client/Props.luau`.
 
 ## Add a truck
 1. Copy an entry in `src/shared/Trucks.luau` and change its `Id`, `Name` and numbers.

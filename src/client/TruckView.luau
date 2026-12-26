@@ -5,10 +5,12 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Effects = require(script.Parent:WaitForChild("Effects"))
+local Mood = require(script.Parent:WaitForChild("Mood"))
 local Piles = require(script.Parent:WaitForChild("Piles"))
 local Rubble = require(script.Parent:WaitForChild("Rubble"))
 local Sounds = require(script.Parent:WaitForChild("Sounds"))
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Maps = require(Shared:WaitForChild("Maps"))
 local TruckPath = require(Shared:WaitForChild("TruckPath"))
 local Trucks = require(Shared:WaitForChild("Trucks"))
 
@@ -135,6 +137,8 @@ local function watchTruck(truck: Model)
 		end
 	end
 	local body = truck:WaitForChild("Base") :: BasePart
+	local isDark = Maps.get(truck:GetAttribute("Map")).Time ~= "Day"
+	Mood.addHeadlights(body, kind.HitSize.Z / 2, isDark)
 	local engine, fizz = Sounds.loop("TruckEngine", body), Sounds.loop("Fizz", body)
 	fizz.player.Volume = fizz.volume
 

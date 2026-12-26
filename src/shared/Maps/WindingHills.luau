@@ -38,6 +38,39 @@ local theme: Types.Theme = {
 	GroundMaterial = Enum.Material.Grass,
 	Scenery = {
 		{
+			Prop = "FarmSide",
+			Every = 330,
+			Out = 0,
+			Offset = 210,
+			Sides = "Alternate",
+			Length = 130,
+		},
+		{ Prop = "Lantern", Every = 62, Out = -1.5, Offset = 30, Sides = "Alternate" },
+		{
+			Prop = "Patch",
+			Every = 52,
+			Out = 14,
+			Spread = 90,
+			Colors = { rgb(154, 200, 96), rgb(118, 168, 76), rgb(196, 190, 98) },
+		},
+		{
+			Prop = "PineTree",
+			Every = 26,
+			Out = 62,
+			Spread = 60,
+			Offset = 8,
+			Scale = NumberRange.new(1, 1.7),
+		},
+		{
+			Prop = "Turbine",
+			Every = 390,
+			Out = 120,
+			Spread = 50,
+			Offset = 330,
+			Sides = "Alternate",
+		},
+		{ Prop = "Balloon", Every = 700, Out = 90, Spread = 40, Offset = 480, Sides = "Alternate" },
+		{
 			Prop = "RoundTree",
 			Every = 42,
 			Out = 9,
@@ -60,6 +93,7 @@ local theme: Types.Theme = {
 		},
 		{ Prop = "Cloud", Every = 190, Out = 50, Spread = 110, Scale = NumberRange.new(1, 1.8) },
 	},
+	Weather = "Leaves",
 	Lighting = {
 		ClockTime = 16.2,
 		Latitude = 30,

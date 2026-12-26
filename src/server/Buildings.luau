@@ -1,13 +1,14 @@
 --!strict
 -- Makes the smashable buildings and decides which blocks break.
 -- Broken blocks are hidden, not deleted. The "Broken" attribute tells every device to show rubble.
--- What each kind looks like is in BuildingKinds.luau, and where they stand is in the map.
+-- What each kind is made of is in src/shared/BuildingKinds.luau, and where they stand is in the map.
+-- Each device adds the windows, doors and signs itself (see src/client/BuildingView.luau).
 local PhysicsService = game:GetService("PhysicsService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Boosts = require(script.Parent.Boosts)
-local BuildingKinds = require(script.Parent.BuildingKinds)
+local BuildingKinds = require(ReplicatedStorage.Shared.BuildingKinds)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Maps = require(ReplicatedStorage.Shared.Maps)
 local Road = require(ReplicatedStorage.Shared.Road)
@@ -193,7 +194,6 @@ local function makeBlock(
 	else
 		block = Instance.new("Part")
 	end
-	block.Name = "Wall"
 	block.Anchored = true
 	block.CanTouch = false
 	block.Material = layer.Material or Enum.Material.SmoothPlastic
@@ -224,8 +224,7 @@ end
 local function build(
 	base: CFrame,
 	kind: BuildingKinds.Kind,
-	style: BuildingKinds.Style,
-	word: string,
+	pick: number,
 	strength: number
 ): Building
 	local model = Instance.new("Model")
@@ -241,7 +240,7 @@ local function build(
 		isCollapsing = false,
 	}
 
-	local blocks: BuildingKinds.Blocks = {}
+	local style = kind.Styles[(pick - 1) % #kind.Styles + 1]
 	local below: { Placed } = {}
 	local height = 0
 	for layerIndex, layer in kind.Layers do
@@ -249,9 +248,7 @@ local function build(
 		local color = style[layer.Color]
 		local shaded = color:Lerp(Color3.new(0, 0, 0), 0.08)
 		local placed: { Placed } = {}
-		blocks[layerIndex] = {}
 		for column = 1, layer.Columns do
-			blocks[layerIndex][column] = {}
 			for row = 1, layer.Rows do
 				local x = (column - (layer.Columns + 1) / 2) * spacing.X
 				local z = (row - (layer.Rows + 1) / 2) * spacing.Z
@@ -284,29 +281,11 @@ local function build(
 				end
 				table.insert(building.all, block)
 				table.insert(placed, { block = block, x = x, z = z, size = layer.Size })
-				blocks[layerIndex][column][row] = block
+				block.Name = `{layerIndex}_{column}_{row}`
 			end
 		end
 		below = placed
 		height += layer.Size.Y
-	end
-
-	if kind.Decorate then
-		kind.Decorate(blocks, style, function(block, name, size, offset, color)
-			local part = Instance.new("Part")
-			part.Name = name
-			part.Anchored = true
-			part.CanCollide = false
-			part.CanTouch = false
-			part.CanQuery = false
-			part.CastShadow = false
-			part.Material = Enum.Material.SmoothPlastic
-			part.Size = size
-			part.Color = color
-			part.CFrame = block.CFrame * offset
-			part.Parent = block
-			return part
-		end, word)
 	end
 
 	for _, block in building.all do
@@ -315,7 +294,6 @@ local function build(
 	end
 	model:SetAttribute("Strength", strength)
 	model:SetAttribute("IsProtected", building.isProtected)
-	model.Parent = folder
 	return building
 end
 
@@ -359,11 +337,12 @@ function Buildings.show(from: number, to: number)
 		elseif not building and not isFinishedWith[index] and spot.At >= from and spot.At <= to then
 			local kind = BuildingKinds.get(spot.Kind)
 			local pick = spot.Style or index
-			local style = kind.Styles[(pick - 1) % #kind.Styles + 1]
-			local words = kind.Words or { "" }
-			local word = words[(pick - 1) % #words + 1]
 			local base = Road.getCFrame(map, spot.At, spot.Side)
-			standing[index] = build(base, kind, style, word, spot.Strength or 1)
+			local created = build(base, kind, pick, spot.Strength or 1)
+			created.model:SetAttribute("Kind", spot.Kind)
+			created.model:SetAttribute("Style", pick)
+			created.model.Parent = folder
+			standing[index] = created
 		end
 	end
 end

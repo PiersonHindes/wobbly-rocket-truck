@@ -119,6 +119,10 @@ local function watchBlock(block: Instance)
 		return
 	end
 	block:GetAttributeChangedSignal("Broken"):Connect(function()
+		if isBroken(block) then
+			-- The server only knows about the plain block, not the details this device added.
+			SmashZone.setBlockVisible(block, false)
+		end
 		if isBroken(block) and not guessed[block] then
 			local by = block:GetAttribute("By")
 			local player = if type(by) == "number" then Players:GetPlayerByUserId(by) else nil

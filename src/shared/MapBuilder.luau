@@ -163,6 +163,12 @@ local function placeBuildings(
 	return spots
 end
 
+-- About half of all maps are in daylight. It has its own dice, so it never changes the road.
+local function pickTime(seed: number): Types.Time
+	local roll = Random.new(seed + 77):NextNumber()
+	return if roll < 0.45 then "Day" elseif roll < 0.7 then "Sunset" else "Night"
+end
+
 function MapBuilder.build(theme: Theme, id: string, seed: number, players: number): Map
 	local extra = math.clamp(players, 1, difficulty.MostPlayers) - 1
 	-- A faster truck gets a longer road, so races still take about a minute.
@@ -183,6 +189,7 @@ function MapBuilder.build(theme: Theme, id: string, seed: number, players: numbe
 	map.Id = id
 	map.Theme = theme.Id
 	map.Seed = seed
+	map.Time = pickTime(seed)
 	map.Players = extra + 1
 	map.Pace = theme.Pace * faster
 	map.Road = road
