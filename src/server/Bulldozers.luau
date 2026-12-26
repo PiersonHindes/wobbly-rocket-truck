@@ -23,7 +23,6 @@ type Entry = {
 	travelAllowance: number,
 	flippedFor: number,
 	driver: Humanoid?,
-	driven: number, -- studs driven this round
 }
 
 local COLORS = {
@@ -45,6 +44,9 @@ local maxAllowance = normalSpeed * check.LagSeconds
 
 local entries: { [Player]: Entry } = {}
 local slots: { [Player]: number } = {}
+-- Studs each player has driven this round. Kept apart from the bulldozer, so someone who
+-- respawns (and gets a new bulldozer) keeps what they drove before.
+local driven: { [Player]: number } = {}
 
 local folder = Instance.new("Folder")
 folder.Name = "Bulldozers"
@@ -175,7 +177,6 @@ local function giveBulldozer(player: Player, character: Model)
 		travelAllowance = maxAllowance,
 		flippedFor = 0,
 		driver = nil,
-		driven = 0,
 	}
 	entries[player] = entry
 	Bulldozers.dress(player)
@@ -230,7 +231,7 @@ local function checkEntry(player: Player, entry: Entry, elapsed: number): boolea
 	else
 		entry.lastGoodCFrame = cframe
 		if entry.driver then
-			entry.driven += moved.Magnitude
+			driven[player] = (driven[player] or 0) + moved.Magnitude
 		end
 		return true
 	end
@@ -248,8 +249,7 @@ end
 
 -- How far this player has driven this round.
 function Bulldozers.getDriven(player: Player): number
-	local entry = entries[player]
-	return if entry then entry.driven else 0
+	return driven[player] or 0
 end
 
 -- How far along the road the leading bulldozer is.
@@ -264,8 +264,8 @@ end
 
 -- Everyone goes back to their parking spot, in their seat, ready for the next round.
 function Bulldozers.reset()
+	table.clear(driven)
 	for player, entry in entries do
-		entry.driven = 0
 		placeBulldozer(player, entry, World.getParkingSpot(claimSlot(player)))
 		seatPlayer(player, entry)
 	end
@@ -280,6 +280,7 @@ function Bulldozers.start()
 	Players.PlayerRemoving:Connect(function(player)
 		removeBulldozer(player)
 		slots[player] = nil
+		driven[player] = nil
 	end)
 
 	RunService.Heartbeat:Connect(function(elapsed)

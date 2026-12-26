@@ -39,8 +39,10 @@ local settings = {
 	Attempts = 4,
 	RetrySeconds = 1, -- doubles after every failed attempt
 	LockSeconds = 180, -- a lock older than this was left behind by a server that crashed
-	LockAttempts = 8, -- how many times to wait for another server to finish saving
-	LockWaitSeconds = 4,
+	LockWaitSeconds = 4, -- how long to wait between looks at a locked save
+	-- Keep looking a little past LockSeconds, so a crashed server's lock always runs out first
+	-- (server clocks can be a few seconds apart).
+	LockSpareSeconds = 15,
 }
 
 -- To change what is saved: raise VERSION, then add a step here that turns the old version into
@@ -138,13 +140,18 @@ end
 
 -- Claims and loads one player's save. Always returns something to play with; canSave says
 -- whether it is real.
-function Profiles.load(store: Store?, userId: number): Profile
+-- If another server holds the save, this keeps looking until that server lets go, or until its
+-- lock is old enough to take over (a server that crashed never lets go). That can take up to
+-- about 3 minutes. keepWaiting is asked before every wait; when it says no, this gives up and
+-- returns temporary data.
+function Profiles.load(store: Store?, userId: number, keepWaiting: (() -> boolean)?): Profile
 	local session = HttpService:GenerateGUID(false)
 	if not store then
 		return temporary(userId, session)
 	end
 
-	for attempt = 1, settings.LockAttempts do
+	local giveUpAt = os.clock() + settings.LockSeconds + settings.LockSpareSeconds
+	while true do
 		local loaded: Data? = nil
 		local isLocked, isTooNew = false, false
 		local ok, problem = withRetries(function()
@@ -186,8 +193,19 @@ function Profiles.load(store: Store?, userId: number): Profile
 			warn("[Profiles] A save is from a newer version of the game, so it was left alone")
 			break
 		end
-		if isLocked and attempt < settings.LockAttempts then
-			task.wait(settings.LockWaitSeconds)
+		if not isLocked then
+			break
+		end
+		if os.clock() >= giveUpAt then
+			warn("[Profiles] Another server kept a save locked, so using temporary data")
+			break
+		end
+		if keepWaiting and not keepWaiting() then
+			break
+		end
+		task.wait(settings.LockWaitSeconds)
+		if keepWaiting and not keepWaiting() then
+			break
 		end
 	end
 	return temporary(userId, session)

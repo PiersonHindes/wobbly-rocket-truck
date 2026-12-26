@@ -28,6 +28,16 @@ local FLAT = Vector3.new(1, 0, 1)
 local UP = Vector3.new(0, 1, 0)
 local CRACKED = Color3.fromRGB(35, 30, 30)
 local SHAKE_RANGE = 90 -- buildings further away than this don't shake your camera
+-- The blade's front edge and half its width, plus a little room, from BulldozerModel.luau.
+local BLADE_FRONT = 7.4
+local BLADE_HALF_WIDTH = 10.5 / 2 + 0.75
+local NORMAL_FRAME = 1 / 60 -- seconds
+local HOTEL_CORNERS = {
+	Vector3.new(1, 0, 1),
+	Vector3.new(1, 0, -1),
+	Vector3.new(-1, 0, 1),
+	Vector3.new(-1, 0, -1),
+}
 
 -- Blocks this device has already broken, waiting for the server to agree.
 local guessed: { [BasePart]: boolean } = {}
@@ -215,20 +225,25 @@ local function settleWalls()
 end
 
 -- Puppy Hotels are solid, so slow down before the bump. Returns the most speed allowed.
+-- Only a hotel that the blade would really hit, driving straight on, slows you down. Steering past
+-- one in the free half of the road keeps your speed.
 local function getHotelLimit(pivot: CFrame, topSpeed: number): number
 	local limit = topSpeed
-	local blade = pivot * Vector3.new(0, 2, -7.4)
 	for _, hotel in hotels do
-		local spot = hotel.frame:PointToObjectSpace(blade)
-		local outside = Vector3.new(
-			math.max(0, math.abs(spot.X) - hotel.half.X),
-			0,
-			math.max(0, math.abs(spot.Z) - hotel.half.Z)
-		)
-		local ahead = (hotel.frame.Position - pivot.Position) * FLAT
-		local isFacing = ahead.Magnitude < 1 or ahead.Unit:Dot(pivot.LookVector) > 0.35
-		local gap = outside.Magnitude
-		if isFacing and gap < settings.HotelCushion then
+		-- The hotel's four corners, seen from the bulldozer: X is to the right, ahead is in front
+		-- of the blade.
+		local left, right = math.huge, -math.huge
+		local nearest, furthest = math.huge, -math.huge
+		for _, corner in HOTEL_CORNERS do
+			local world = hotel.frame:PointToWorldSpace(corner * hotel.half)
+			local spot = pivot:PointToObjectSpace(world)
+			local ahead = -spot.Z - BLADE_FRONT
+			left, right = math.min(left, spot.X), math.max(right, spot.X)
+			nearest, furthest = math.min(nearest, ahead), math.max(furthest, ahead)
+		end
+		local isInLine = left < BLADE_HALF_WIDTH and right > -BLADE_HALF_WIDTH
+		local gap = math.max(0, nearest)
+		if isInLine and furthest > 0 and gap < settings.HotelCushion then
 			local share = gap / settings.HotelCushion
 			limit = math.min(limit, settings.HotelCrawl + (topSpeed - settings.HotelCrawl) * share)
 		end
@@ -250,11 +265,14 @@ function Smashing.step(
 	local push = pivot.LookVector
 		* math.max(math.abs(forwards), LEAST_PUSH)
 		* math.sign(forwards + 0.01)
-	-- Look slightly ahead, so blocks give way before the bulldozer bumps to a stop.
-	local reach = settings.DriverReach + velocity.Magnitude * deltaTime * 1.5
+	-- Look slightly ahead, so blocks give way before the bulldozer bumps to a stop. Only at the
+	-- front: at the sides this device must never reach further than the server does, or blocks
+	-- you brush past would break here, then come back when the server disagrees. A slow frame
+	-- (a busy phone) counts as a normal one, for the same reason.
+	local ahead = math.max(0, forwards) * math.min(deltaTime, NORMAL_FRAME) * 1.5
 	local broken = 0
 	local limit = getHotelLimit(pivot, topSpeed)
-	for _, block in SmashZone.getBlocks(pivot, reach) do
+	for _, block in SmashZone.getBlocks(pivot, settings.DriverReach, ahead) do
 		if isBroken(block) or guessed[block] then
 			continue
 		end
