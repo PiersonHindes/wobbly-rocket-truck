@@ -7,16 +7,24 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Combo = require(script.Parent:WaitForChild("Combo"))
 local Effects = require(script.Parent:WaitForChild("Effects"))
 local Items = require(ReplicatedStorage.Shared:WaitForChild("Items"))
+local Piles = require(script.Parent:WaitForChild("Piles"))
 local Rubble = require(script.Parent:WaitForChild("Rubble"))
 local SmashZone = require(ReplicatedStorage.Shared:WaitForChild("SmashZone"))
 local Sounds = require(script.Parent:WaitForChild("Sounds"))
 
 local settings = Config.Smashing
 
-local SMASH_SHAKE = 0.3
-local COLLAPSE_SHAKE = 0.45
+local SMASH_SHAKE = 0.24
+local COLLAPSE_SHAKE = 0.5
+local THUD_SHAKE = 0.16
+local UPSTAIRS = 9 -- blocks higher than this fall in one piece
+local LEAST_PUSH = 20 -- rubble always flies at least this fast, even from a slow shove
+local HIGHEST_RAISE = 0.5 -- long combos sound higher, up to this much
+local FLAT = Vector3.new(1, 0, 1)
+local UP = Vector3.new(0, 1, 0)
 local CRACKED = Color3.fromRGB(35, 30, 30)
 local SHAKE_RANGE = 90 -- buildings further away than this don't shake your camera
 
@@ -27,35 +35,82 @@ local guessed: { [BasePart]: boolean } = {}
 type Hits = { damage: number, at: number }
 local tough: { [BasePart]: Hits } = {}
 
+-- Tough walls give way a little while you push. Each remembers where it stood.
+type Buckling = { home: CFrame, pushed: Vector3, touchedAt: number }
+local buckling: { [BasePart]: Buckling } = {}
+
+type Hotel = { frame: CFrame, half: Vector3 }
+local hotels: { [Instance]: Hotel } = {}
+
+local load = 0 -- how much rubble you are ploughing through
+local drag = 0 -- how much of your speed is gone right now, eased so it never jolts
+
 local Smashing = {}
 
 local function isBroken(block: BasePart): boolean
 	return block:GetAttribute("Broken") == true
 end
 
+-- Which way things fly when this player, or the truck, breaks something.
+local function getPush(player: Player?): Vector3
+	if player then
+		for _, bulldozer in (Workspace:FindFirstChild("Bulldozers") :: Instance):GetChildren() do
+			if bulldozer:IsA("Model") and bulldozer:GetAttribute("OwnerId") == player.UserId then
+				return bulldozer:GetPivot().LookVector * LEAST_PUSH
+			end
+		end
+	end
+	local truck = Workspace:FindFirstChild("Truck")
+	return if truck and truck:IsA("Model")
+		then truck:GetPivot().LookVector * LEAST_PUSH
+		else Vector3.zero
+end
+
+local function shakeNear(position: Vector3, amount: number)
+	local camera = Workspace.CurrentCamera
+	if camera and (camera.Focus.Position - position).Magnitude < SHAKE_RANGE then
+		Effects.shake(amount)
+	end
+end
+
 -- Rubble, dust and noise for one block, in the style of whoever broke it.
 local function showBreak(block: BasePart, push: Vector3, player: Player?)
-	Rubble.burst(block, push)
 	-- The free dust, if the truck did it.
 	local item = if player then Items.getEquipped(player, "Smash") else Items.find("DustSmash")
 	if item then
 		Effects.smash(block.Position, item)
 	end
-	Sounds.playAt("Smash", block.Position)
+	if block:FindFirstChild("Window") then
+		Sounds.playAt("Glass", block.Position)
+	end
+	if block.Position.Y > UPSTAIRS then
+		Rubble.fall(block, push)
+	else
+		Rubble.burst(block, push)
+	end
+	local raise = 0
+	local model = block.Parent
+	if player == Players.LocalPlayer and model and not model:GetAttribute("IsProtected") then
+		raise = math.min(HIGHEST_RAISE, Combo.add() * 0.008)
+	end
+	Sounds.playAt("Smash", block.Position, raise)
 end
 
 local function watchBuilding(building: Instance)
+	if not building:IsA("Model") then
+		return
+	end
+	if building:GetAttribute("IsProtected") then
+		local frame, size = building:GetBoundingBox()
+		hotels[building] = { frame = frame, half = size / 2 }
+	end
 	building:GetAttributeChangedSignal("Collapsing"):Connect(function()
-		if not building:IsA("Model") then
-			return
-		end
+		hotels[building] = nil
 		local position = building:GetBoundingBox().Position
-		Effects.collapse(position * Vector3.new(1, 0, 1) + Vector3.new(0, 4, 0))
+		Effects.collapse(position * FLAT + Vector3.new(0, 4, 0))
 		Sounds.playAt("Collapse", position)
-		local camera = Workspace.CurrentCamera
-		if camera and (camera.Focus.Position - position).Magnitude < SHAKE_RANGE then
-			Effects.shake(COLLAPSE_SHAKE)
-		end
+		shakeNear(position, COLLAPSE_SHAKE)
+		Piles.add(building)
 	end)
 end
 
@@ -67,7 +122,7 @@ local function watchBlock(block: Instance)
 		if isBroken(block) and not guessed[block] then
 			local by = block:GetAttribute("By")
 			local player = if type(by) == "number" then Players:GetPlayerByUserId(by) else nil
-			showBreak(block, Vector3.zero, player)
+			showBreak(block, getPush(player), player)
 		end
 		guessed[block] = nil
 	end)
@@ -75,6 +130,7 @@ end
 
 local function guessBroken(block: BasePart, push: Vector3)
 	guessed[block] = true
+	buckling[block] = nil
 	SmashZone.setBlockVisible(block, false)
 	showBreak(block, push, Players.LocalPlayer)
 	task.delay(settings.GuessSeconds, function()
@@ -92,13 +148,13 @@ end
 
 -- A tough block that took a hit but is still standing: darker, with a few chips flying off.
 local function showCrack(block: BasePart, push: Vector3)
-	block.Color = block.Color:Lerp(CRACKED, 0.35)
+	block.Color = block.Color:Lerp(CRACKED, 0.7 / getNumber(block, "Strength", 2))
 	Rubble.chip(block, push)
 	Sounds.playAt("Crack", block.Position)
 end
 
 -- Works out whether this hit breaks the block, in the same way as the server.
-local function hit(block: BasePart, push: Vector3, isBoosting: boolean): boolean
+local function hit(block: BasePart, push: Vector3, power: number): boolean
 	local strength = getNumber(block, "Strength", 1)
 	if strength <= 1 then
 		guessBroken(block, push)
@@ -114,8 +170,7 @@ local function hit(block: BasePart, push: Vector3, isBoosting: boolean): boolean
 	end
 	hits.at = os.clock()
 	-- Friends may have hit it as well.
-	local before = math.max(hits.damage, getNumber(block, "Damage", 0))
-	hits.damage = before + (if isBoosting then settings.BoostPower else 1)
+	hits.damage = math.max(hits.damage, getNumber(block, "Damage", 0)) + power
 	if hits.damage >= strength then
 		guessBroken(block, push)
 		return true
@@ -125,39 +180,129 @@ local function hit(block: BasePart, push: Vector3, isBoosting: boolean): boolean
 	return false
 end
 
--- Called every physics step while you are driving.
-function Smashing.step(chassis: BasePart, deltaTime: number, isBoosting: boolean)
-	local velocity = chassis.AssemblyLinearVelocity
-	-- Look slightly ahead, so blocks give way before the bulldozer bumps to a stop.
-	local reach = settings.DriverReach + velocity.Magnitude * deltaTime * 1.5
-	local hits = 0
-	for _, block in SmashZone.getBlocks(chassis:GetPivot(), reach) do
-		if not isBroken(block) and not guessed[block] then
-			if hit(block, velocity, isBoosting) then
-				hits += 1
+-- A tough wall leans and slides in front of the blade, instead of stopping you dead.
+local function buckle(block: BasePart, movement: Vector3)
+	local state = buckling[block]
+	if not state then
+		state = { home = block.CFrame, pushed = Vector3.zero, touchedAt = 0 }
+		buckling[block] = state
+		block.CanCollide = false
+	end
+	state.touchedAt = os.clock()
+	local pushed = state.pushed + movement * FLAT
+	if pushed.Magnitude > settings.PushDepth then
+		pushed = pushed.Unit * settings.PushDepth
+	end
+	state.pushed = pushed
+	local tilt = UP:Cross(pushed) * 0.035
+	local lean = CFrame.fromAxisAngle(
+		if tilt.Magnitude > 0.001 then tilt.Unit else Vector3.xAxis,
+		tilt.Magnitude
+	)
+	block:PivotTo((lean * state.home.Rotation) + state.home.Position + pushed)
+end
+
+-- A wall you have stopped pushing is solid again.
+local function settleWalls()
+	for block, state in buckling do
+		if os.clock() - state.touchedAt > 0.5 then
+			buckling[block] = nil
+			if not isBroken(block) and not guessed[block] then
+				block.CanCollide = true
 			end
 		end
 	end
+end
 
-	if hits > 0 then
+-- Puppy Hotels are solid, so slow down before the bump. Returns the most speed allowed.
+local function getHotelLimit(pivot: CFrame, topSpeed: number): number
+	local limit = topSpeed
+	local blade = pivot * Vector3.new(0, 2, -7.4)
+	for _, hotel in hotels do
+		local spot = hotel.frame:PointToObjectSpace(blade)
+		local outside = Vector3.new(
+			math.max(0, math.abs(spot.X) - hotel.half.X),
+			0,
+			math.max(0, math.abs(spot.Z) - hotel.half.Z)
+		)
+		local ahead = (hotel.frame.Position - pivot.Position) * FLAT
+		local isFacing = ahead.Magnitude < 1 or ahead.Unit:Dot(pivot.LookVector) > 0.35
+		local gap = outside.Magnitude
+		if isFacing and gap < settings.HotelCushion then
+			local share = gap / settings.HotelCushion
+			limit = math.min(limit, settings.HotelCrawl + (topSpeed - settings.HotelCrawl) * share)
+		end
+	end
+	return limit
+end
+
+-- Called every physics step while you are driving. Returns how much of your speed is lost to
+-- whatever you are ploughing through, from 0 to 1.
+function Smashing.step(
+	chassis: BasePart,
+	deltaTime: number,
+	isBoosting: boolean,
+	topSpeed: number
+): number
+	local pivot = chassis:GetPivot()
+	local velocity = chassis.AssemblyLinearVelocity
+	local forwards = velocity:Dot(pivot.LookVector)
+	local push = pivot.LookVector
+		* math.max(math.abs(forwards), LEAST_PUSH)
+		* math.sign(forwards + 0.01)
+	-- Look slightly ahead, so blocks give way before the bulldozer bumps to a stop.
+	local reach = settings.DriverReach + velocity.Magnitude * deltaTime * 1.5
+	local broken = 0
+	local limit = getHotelLimit(pivot, topSpeed)
+	for _, block in SmashZone.getBlocks(pivot, reach) do
+		if isBroken(block) or guessed[block] then
+			continue
+		end
+		local model = block.Parent
+		local isHotel = model ~= nil and model:GetAttribute("IsProtected") == true
+		local power = if isBoosting and not isHotel then settings.BoostPower else 1
+		if hit(block, push, power) then
+			broken += 1
+		elseif not isHotel then
+			buckle(block, velocity * deltaTime)
+			local isSteel = getNumber(block, "Strength", 1) >= 3
+			limit =
+				math.min(limit, if isSteel then settings.SuperToughCrawl else settings.ToughCrawl)
+		end
+	end
+	settleWalls()
+
+	if broken > 0 then
 		Sounds.playAt("Crash", chassis.Position)
 		Effects.shake(SMASH_SHAKE)
 	end
-	-- Each block takes a bite out of your speed, so a building feels solid. A boost ploughs on.
-	if hits > 0 and not isBoosting and velocity.Magnitude > settings.SlowestSpeed then
-		local kept = velocity.Magnitude * (1 - settings.SlowPerBlock) ^ hits
-		chassis.AssemblyLinearVelocity = velocity.Unit * math.max(kept, settings.SlowestSpeed)
-	end
+	-- Every block adds weight, which fades again. A boost ploughs on through most of it.
+	load = math.clamp(load + broken * settings.LoadPerBlock, 0, settings.MostLoad)
+	load = math.max(0, load - settings.LoadFade * deltaTime * math.max(load, 0.25))
+	local wanted = math.max(load * (if isBoosting then 0.3 else 1), 1 - limit / topSpeed)
+	local ease = if wanted > drag then settings.SlowEase else settings.RecoverEase
+	drag += (wanted - drag) * (1 - math.exp(-ease * deltaTime))
+	return drag
 end
 
 function Smashing.start()
-	Rubble.start()
+	Piles.start()
+	Rubble.start(function(position)
+		Effects.thud(position)
+		Sounds.playAt("Thud", position)
+		shakeNear(position, THUD_SHAKE)
+	end)
 	local buildings = Workspace:WaitForChild("Buildings")
 	buildings.ChildAdded:Connect(watchBuilding)
 	for _, building in buildings:GetChildren() do
 		watchBuilding(building)
 	end
+	buildings.ChildRemoved:Connect(function(building)
+		hotels[building] = nil
+		Piles.remove(building)
+	end)
 	CollectionService:GetInstanceRemovedSignal(SmashZone.BLOCK_TAG):Connect(function(block)
+		buckling[block :: BasePart] = nil
 		tough[block :: BasePart] = nil
 		guessed[block :: BasePart] = nil
 	end)

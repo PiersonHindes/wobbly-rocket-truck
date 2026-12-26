@@ -25,6 +25,9 @@ local SOUNDS: { [string]: Sound } = {
 		vary = 0.15,
 		gap = 0.08,
 	},
+	Thud = { ids = { 9125870755, 9125870978 }, volume = 0.5, pitch = 0.75, vary = 0.12, gap = 0.09 },
+	Crunch = { ids = { 9118692390 }, volume = 0.6, vary = 0.12, gap = 0.45 },
+	Glass = { ids = { 9114591567, 9114592102 }, volume = 0.3, vary = 0.15, gap = 0.35 },
 	Crash = { ids = { 9120829267, 9120829080 }, volume = 0.55, vary = 0.1, gap = 0.2 },
 	Crack = { ids = { 9118586709 }, volume = 0.6, vary = 0.15, gap = 0.1 },
 	Boost = { ids = { 9126228631 }, volume = 0.7 },
@@ -116,11 +119,11 @@ local function playSpot(position: Vector3, id: number, volume: number, pitch: nu
 	begin(slot.player, id, volume, pitch)
 end
 
--- Plays a sound from one spot in the world, quieter when it is far away.
-function Sounds.playAt(name: string, position: Vector3)
+-- Plays a sound from one spot in the world, quieter when it is far away. Raise lifts the pitch.
+function Sounds.playAt(name: string, position: Vector3, raise: number?)
 	local id, volume, pitch = choose(name)
 	if id then
-		playSpot(position, id, volume, pitch)
+		playSpot(position, id, volume, pitch + (raise or 0))
 	end
 end
 

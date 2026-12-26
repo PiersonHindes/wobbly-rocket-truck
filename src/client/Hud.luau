@@ -19,7 +19,7 @@ local Trucks = require(Shared:WaitForChild("Trucks"))
 local Ui = require(script.Parent:WaitForChild("Ui"))
 
 local GO_SECONDS = 1
-local WARNING_DISTANCE = 62 -- studs from the truck's middle to yours
+local WARNING_DISTANCE = 80 -- studs from the truck's middle to yours
 local WARNING_GAP = 0.7 -- seconds between warning beeps
 local TIP_SECONDS = 14
 local TIP_DISTANCE = 90 -- the driving tip goes away once you have driven this far
@@ -330,7 +330,10 @@ function Hud.start(gui: ScreenGui, getChassis: () -> BasePart?)
 			if countdown > 0 then
 				local kind = Trucks.get(truck:GetAttribute("Kind"))
 				message = `Here comes the {kind.Name}!`
-				detail = kind.Tagline
+				local players = Maps.get(truck:GetAttribute("Map")).Players
+				detail = if players > 1
+					then `{kind.Tagline}  Tougher for {players} players!`
+					else kind.Tagline
 				count = tostring(math.ceil(countdown))
 			elseif TruckPath.getDistance(truck) < TruckPath.getSpeed(truck) * GO_SECONDS then
 				count = "GO!"

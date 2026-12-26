@@ -6,7 +6,7 @@ local Workspace = game:GetService("Workspace")
 
 local Items = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Items"))
 
-local POOL = 16
+local POOL = 24
 local PUFF = "rbxasset://textures/particles/smoke_main.dds"
 local FLAME = "rbxasset://textures/particles/fire_main.dds"
 local SPARKLE = "rbxasset://textures/particles/sparkles_main.dds"
@@ -83,6 +83,18 @@ function Effects.smash(position: Vector3, item: Items.Item)
 		count = if isPuff then 3 else 7,
 		life = 0.9,
 		fall = if isPuff then nil else 30,
+	})
+end
+
+-- A heavy piece landing, or wheels crunching over rubble.
+function Effects.thud(position: Vector3)
+	burst(position * Vector3.new(1, 0, 1) + Vector3.new(0, 1, 0), {
+		texture = PUFF,
+		colors = { Color3.fromRGB(220, 208, 190) },
+		size = 6,
+		speed = 14,
+		count = 4,
+		life = 1,
 	})
 end
 

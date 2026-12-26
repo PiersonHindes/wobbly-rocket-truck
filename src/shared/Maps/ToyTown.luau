@@ -1,6 +1,6 @@
 --!strict
--- One long, straight, colourful street. It stays straight, and Pierson tuned the truck speed, the
--- hearts and the four-second wait, so those stay as they are.
+-- One long, straight, colourful street. It always stays straight, with
+-- a four-second wait: those are Pierson's choices.
 local Types = require(script.Parent.Types)
 
 local rgb = Color3.fromRGB
@@ -24,12 +24,12 @@ local theme: Types.Theme = {
 		{ { Length = 150 } },
 		{ { Length = 200 } },
 	},
-	Length = NumberRange.new(1800, 2200),
+	Length = NumberRange.new(2700, 3300),
 	Kinds = { "ToyHouse" },
-	Gap = NumberRange.new(48, 78),
+	Gap = NumberRange.new(54, 88),
 	ToughShare = 0.22,
 	SuperToughShare = 0.08,
-	HotelGap = NumberRange.new(130, 220),
+	HotelGap = NumberRange.new(950, 1300),
 	GroundColor = rgb(122, 194, 96),
 	GroundMaterial = Enum.Material.Grass,
 	Scenery = {

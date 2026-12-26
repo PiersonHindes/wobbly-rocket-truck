@@ -1,6 +1,7 @@
 --!strict
 -- Every map theme in the game, and the maps made from them.
--- A finished map's id is its theme and a number, like "BigCity#4821". That short name is all
+-- A finished map's id is its theme, a random number and how many players it is made for, like
+-- "BigCity#4821#3". That short name is all
 -- the server sends; each device builds the same map from it.
 local MapBuilder = require(script.Parent.MapBuilder)
 local Types = require(script.Types)
@@ -46,14 +47,19 @@ function Maps.get(id: unknown): Map
 	end
 	local name = if type(id) == "string" then id else ""
 	local parts = string.split(name, "#")
-	local map = MapBuilder.build(Maps.getTheme(parts[1]), name, tonumber(parts[2]) or 1)
+	local map = MapBuilder.build(
+		Maps.getTheme(parts[1]),
+		name,
+		tonumber(parts[2]) or 1,
+		tonumber(parts[3]) or 1
+	)
 	latest = map
 	return map
 end
 
--- A brand new map in this theme.
-function Maps.create(theme: Theme, random: Random): Map
-	return Maps.get(`{theme.Id}#{random:NextInteger(1, LARGEST_SEED)}`)
+-- A brand new map in this theme, harder for more players.
+function Maps.create(theme: Theme, random: Random, players: number): Map
+	return Maps.get(`{theme.Id}#{random:NextInteger(1, LARGEST_SEED)}#{math.max(1, players)}`)
 end
 
 return Maps

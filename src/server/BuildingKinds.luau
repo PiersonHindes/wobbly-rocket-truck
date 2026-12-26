@@ -534,7 +534,7 @@ Kinds.Crane = {
 -- The one building nobody should touch. It looks the same on every map, so everyone learns it.
 Kinds.PuppyHotel = {
 	IsProtected = true,
-	CollapseAt = 0.5, -- clipping a corner is forgiven
+	CollapseAt = 0.6, -- both rows have to go, so nobody does it by accident
 	Layers = {
 		{ Columns = 3, Rows = 2, Size = WALL, Color = "Wall", Mixed = { "Wall", "Stripe" } },
 		{ Columns = 3, Rows = 2, Size = Vector3.new(6.6, 5, 7), Color = "Roof", Shape = "Gable" },

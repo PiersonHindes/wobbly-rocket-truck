@@ -1,7 +1,8 @@
 --!strict
 -- Makes a new map every round: it joins road pieces from a theme into one long road, then puts
--- buildings on it at random. The same seed always gives the same map, so the server and every
+-- buildings on it at random. The same seed and number of players always give the same map, so the server and every
 -- device can each build it from one short name and agree on all of it.
+local Config = require(script.Parent.Config)
 local Types = require(script.Parent.Maps.Types)
 
 type Theme = Types.Theme
@@ -17,18 +18,24 @@ local FIRST_BUILDING = 100
 local LAST_BUILDING_GAP = 30 -- before the finish line
 local MOST_SIDE = 10 -- how far a building can stand from the middle of the road
 local LEAST_SIDE_CHANGE = 5 -- so buildings never line up in a row
+local PAIR_SIDE = 15 -- how far from the middle each of a pair stands
 local EASY_BUILDINGS = 3 -- the first few always break in one hit
 
-local FIRST_HOTEL = 230
-local HOTEL_HALF_WIDTH = 9
-local HOTEL_OVERHANG = 2 -- how far a Puppy Hotel leans over the edge of the road
+-- Puppy Hotels stand on one half of the road, and the other half is always free. That leaves room
+-- for the truck, which steers round them (see TruckPath.luau), and for players.
+local FIRST_HOTEL = 520
+local HOTEL_SIDE_MIN, HOTEL_SIDE_MAX = 10, 13
+local HOTEL_STRENGTH = 14 -- hits per block, so it takes real effort to knock one over
+local HOTEL_ROOM = 80 -- clear road before and after one
+
+local difficulty = Config.Difficulty
 
 local MapBuilder = {}
 
 -- Joins pieces until the road is long enough. Pieces are often flipped left to right.
-local function buildRoad(theme: Theme, random: Random): { Types.RoadPiece }
+local function buildRoad(theme: Theme, random: Random, stretch: number): { Types.RoadPiece }
 	local road: { Types.RoadPiece } = { { Length = START_LENGTH } }
-	local target = random:NextInteger(theme.Length.Min, theme.Length.Max)
+	local target = random:NextInteger(theme.Length.Min, theme.Length.Max) * stretch
 	local length, heading = START_LENGTH, 0
 	local last = 0
 
@@ -77,23 +84,52 @@ local function buildRoad(theme: Theme, random: Random): { Types.RoadPiece }
 	return road
 end
 
-local function pickStrength(theme: Theme, random: Random, count: number, last: number): number
+local function pickStrength(
+	theme: Theme,
+	random: Random,
+	count: number,
+	last: number,
+	extra: number
+): number
+	local superTough = theme.SuperToughShare + extra * difficulty.SuperTough
+	local tough = theme.ToughShare + extra * difficulty.Tough
 	local roll = random:NextNumber()
 	if count < EASY_BUILDINGS then
 		return 1
-	elseif roll < theme.SuperToughShare then
+	elseif roll < superTough then
 		return if last == 3 then 1 else 3 -- never two super tough ones in a row
-	elseif roll < theme.SuperToughShare + theme.ToughShare then
+	elseif roll < superTough + tough then
 		return if last == 3 then 1 else 2
 	end
 	return 1
 end
 
-local function placeBuildings(theme: Theme, random: Random, finish: number): { Types.BuildingSpot }
+-- Extra is how many players there are after the first.
+local function placeBuildings(
+	theme: Theme,
+	random: Random,
+	finish: number,
+	extra: number
+): { Types.BuildingSpot }
 	local spots: { Types.BuildingSpot } = {}
 	local at, side, strength = FIRST_BUILDING, 0, 1
 	local lastKind = ""
+	local closer = 1 - extra * difficulty.CloserBuildings
+	local nextHotel = FIRST_HOTEL + random:NextInteger(0, 250)
 	while at < finish - LAST_BUILDING_GAP do
+		if at >= nextHotel and at < finish - HOTEL_ROOM * 2 then
+			local hotelSide = random:NextInteger(HOTEL_SIDE_MIN, HOTEL_SIDE_MAX)
+			local isLeft = random:NextInteger(1, 2) == 1
+			table.insert(spots, {
+				Kind = "PuppyHotel",
+				At = at,
+				Side = if isLeft then -hotelSide else hotelSide,
+				Strength = HOTEL_STRENGTH,
+			})
+			nextHotel = at + random:NextInteger(theme.HotelGap.Min, theme.HotelGap.Max)
+			at += HOTEL_ROOM
+			continue
+		end
 		local kind = theme.Kinds[random:NextInteger(1, #theme.Kinds)]
 		if kind == lastKind then
 			kind = theme.Kinds[random:NextInteger(1, #theme.Kinds)] -- a second go, for variety
@@ -103,52 +139,42 @@ local function placeBuildings(theme: Theme, random: Random, finish: number): { T
 			nextSide = random:NextInteger(-MOST_SIDE, MOST_SIDE)
 		end
 		side = nextSide
-		strength = pickStrength(theme, random, #spots, strength)
+		strength = pickStrength(theme, random, #spots, strength, extra)
 		if theme.NeverTough and table.find(theme.NeverTough, kind) then
 			strength = 1
 		end
 		lastKind = kind
-		table.insert(spots, {
-			Kind = kind,
-			At = at,
-			Side = side,
-			Strength = strength,
-			Style = random:NextInteger(1, 1000),
-		})
-		at += random:NextInteger(theme.Gap.Min, theme.Gap.Max)
+		-- With friends, some stretches have a building on each side. One player can't clear both in
+		-- a single pass.
+		local isPair = #spots >= EASY_BUILDINGS and random:NextNumber() < extra * difficulty.Pairs
+		local sides = if isPair then { -PAIR_SIDE, PAIR_SIDE } else { side }
+		for _, spotSide in sides do
+			table.insert(spots, {
+				Kind = kind,
+				At = at,
+				Side = spotSide,
+				Strength = strength,
+				Style = random:NextInteger(1, 1000),
+			})
+		end
+		local gap = math.floor(random:NextInteger(theme.Gap.Min, theme.Gap.Max) * closer)
+		at += if at + gap >= nextHotel then math.max(gap, HOTEL_ROOM) else gap
 	end
 	return spots
 end
 
--- Puppy Hotels stand halfway between two buildings, off the edge of the road. The truck keeps
--- away from the edge, so it can never reach them.
-local function placeHotels(theme: Theme, random: Random, spots: { Types.BuildingSpot })
-	local side = theme.Road.Width / 2 - HOTEL_OVERHANG + HOTEL_HALF_WIDTH
-	local nextAt = FIRST_HOTEL + random:NextInteger(0, 60)
-	for index = 1, #spots - 1 do
-		local middle = (spots[index].At + spots[index + 1].At) // 2
-		if middle >= nextAt then
-			local isLeft = random:NextInteger(1, 2) == 1
-			table.insert(spots, {
-				Kind = "PuppyHotel",
-				At = middle,
-				Side = if isLeft then -side else side,
-			})
-			nextAt = middle + random:NextInteger(theme.HotelGap.Min, theme.HotelGap.Max)
-		end
-	end
-end
-
-function MapBuilder.build(theme: Theme, id: string, seed: number): Map
+function MapBuilder.build(theme: Theme, id: string, seed: number, players: number): Map
+	local extra = math.clamp(players, 1, difficulty.MostPlayers) - 1
+	-- A faster truck gets a longer road, so races still take about a minute.
+	local faster = 1 + extra * difficulty.TruckPace
 	local random = Random.new(seed)
-	local pieces = buildRoad(theme, random)
+	local pieces = buildRoad(theme, random, faster)
 	local length = 0
 	for _, piece in pieces do
 		length += piece.Length
 	end
 	local finish = length - FINISH_GAP
-	local buildings = placeBuildings(theme, random, finish)
-	placeHotels(theme, random, buildings)
+	local buildings = placeBuildings(theme, random, finish, extra)
 
 	local road = table.clone(theme.Road) :: any
 	road.Start = Vector3.new(0, 0, length // 2)
@@ -157,6 +183,8 @@ function MapBuilder.build(theme: Theme, id: string, seed: number): Map
 	map.Id = id
 	map.Theme = theme.Id
 	map.Seed = seed
+	map.Players = extra + 1
+	map.Pace = theme.Pace * faster
 	map.Road = road
 	map.StartAt = -7
 	map.FinishAt = finish

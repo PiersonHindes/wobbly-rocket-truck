@@ -8,10 +8,12 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Effects = require(script.Parent:WaitForChild("Effects"))
 local Items = require(Shared:WaitForChild("Items"))
+local Piles = require(script.Parent:WaitForChild("Piles"))
 local Sounds = require(script.Parent:WaitForChild("Sounds"))
 
 local TRAIL_RATE = 14 -- puffs a second from each track, at top speed
 local OTHERS_VOLUME = 0.45 -- friends' engines are quieter than yours
+local FLATTEN_MOST = 0.3 -- bulldozers leave plenty of rubble for the truck to bump over
 local UPDATE_SECONDS = 0.1
 
 type View = {
@@ -69,6 +71,9 @@ local function update(view: View)
 			view.trailId = item.Id
 			Effects.styleTrail(view.trail, item)
 		end
+	end
+	if share > 0.1 and Piles.press(view.chassis.Position, UPDATE_SECONDS, FLATTEN_MOST) then
+		Sounds.playAt("Crunch", view.chassis.Position)
 	end
 	for _, emitter in view.trail do
 		emitter.Rate = if share > 0.15 then TRAIL_RATE * share else 0

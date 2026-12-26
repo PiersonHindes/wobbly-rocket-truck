@@ -50,7 +50,12 @@ local function easeSteer(current: number, target: number, deltaTime: number): nu
 	return current + math.clamp(goal - current, -step, step)
 end
 
-local function setSpeeds(seat: VehicleSeat, throttle: number, steer: number)
+local function getTopSpeed(): number
+	return if Driving.isBoosting() then Config.Boost.Speed else settings.ForwardSpeed
+end
+
+-- Drag is how much speed is lost to whatever you are smashing, from 0 to 1.
+local function setSpeeds(seat: VehicleSeat, throttle: number, steer: number, drag: number)
 	local model = seat.Parent
 	local chassis = model and model:FindFirstChild("Chassis")
 	local drive = chassis and chassis:FindFirstChild("Drive")
@@ -58,10 +63,15 @@ local function setSpeeds(seat: VehicleSeat, throttle: number, steer: number)
 	if not (drive and drive:IsA("LinearVelocity") and turn and turn:IsA("AngularVelocity")) then
 		return
 	end
-	local topSpeed = settings.ReverseSpeed
-	if throttle >= 0 then
-		topSpeed = if Driving.isBoosting() then Config.Boost.Speed else settings.ForwardSpeed
+	local topSpeed = if throttle >= 0 then getTopSpeed() * (1 - drag) else settings.ReverseSpeed
+	-- Ploughing slows you harder than the engine alone could.
+	local normalForce = drive:GetAttribute("NormalForce")
+	if typeof(normalForce) ~= "Vector3" then
+		normalForce = drive.MaxAxesForce
+		drive:SetAttribute("NormalForce", normalForce)
 	end
+	local grip = 1 + (Config.Smashing.SlowGrip - 1) * math.min(1, drag * 2)
+	drive.MaxAxesForce = (normalForce :: Vector3) * Vector3.new(1, 1, grip)
 	-- Forward is -Z, and turning right is a negative turn around Y.
 	drive.VectorVelocity = Vector3.new(0, 0, -throttle * topSpeed)
 	turn.AngularVelocity = Vector3.new(0, -steer * turnSpeed, 0)
@@ -77,17 +87,18 @@ function Driving.start()
 		local seat = if seatPart and seatPart:IsA("VehicleSeat") then seatPart else nil
 
 		if currentSeat and currentSeat ~= seat then
-			setSpeeds(currentSeat, 0, 0) -- climbed out: brake
+			setSpeeds(currentSeat, 0, 0, 0) -- climbed out: brake
 		end
 		currentSeat = seat
 		if seat then
 			local throttle, steer = readControls(seat)
 			currentSteer = easeSteer(currentSteer, steer, deltaTime)
-			setSpeeds(seat, throttle, currentSteer)
 			local chassis = Driving.getChassis()
+			local drag = 0
 			if chassis then
-				Smashing.step(chassis, deltaTime, Driving.isBoosting())
+				drag = Smashing.step(chassis, deltaTime, Driving.isBoosting(), getTopSpeed())
 			end
+			setSpeeds(seat, throttle, currentSteer, drag)
 		else
 			currentSteer = 0
 		end

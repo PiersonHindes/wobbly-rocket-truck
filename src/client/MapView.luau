@@ -20,7 +20,6 @@ local TILE = 4 -- squares on the finish line
 -- Only the stretch of road around the camera is drawn, so long maps stay smooth on a phone.
 local CHUNK = 120 -- studs of road built at a time
 local SEE_BEHIND, SEE_AHEAD = 260, 900
-local HOTEL_GAP = 20 -- scenery keeps this far from Puppy Hotels
 
 type Chunk = { folder: Folder, tall: { Props.Tall } }
 
@@ -167,16 +166,6 @@ local function paintRoad(map: Maps.Map, parent: Instance, from: number, to: numb
 	end
 end
 
-local function isByHotel(map: Maps.Map, distance: number, side: number): boolean
-	for _, spot in map.Buildings do
-		local isHotel = math.abs(spot.Side) > map.Road.Width / 2
-		if isHotel and spot.Side * side > 0 and math.abs(spot.At - distance) < HOTEL_GAP then
-			return true
-		end
-	end
-	return false
-end
-
 local function placeProp(
 	map: Maps.Map,
 	parent: Instance,
@@ -192,9 +181,6 @@ local function placeProp(
 	-- On the inside of a bend, this could land on another part of the road.
 	local _, away = Road.getNearest(map, spot.Position)
 	if distance >= 0 and distance <= Road.getLength(map) and away < out - 1 then
-		return
-	end
-	if out < edge + 24 and isByHotel(map, distance, side) then
 		return
 	end
 	local scale = if rule.Scale then random:NextNumber(rule.Scale.Min, rule.Scale.Max) else 1

@@ -11,11 +11,10 @@ local Road = require(ReplicatedStorage.Shared.Road)
 
 local GROUND_MARGIN = 520 -- how much bigger the ground is than the road, both sides together
 local LARGEST_PART = 2048 -- Roblox's limit
-local HOTEL_GAP = 26 -- rescued bulldozers land at least this far from a protected building
 local EDGE_GAP = 6 -- how far past the road edge a rescued bulldozer is put
-local AHEAD_OF_TRUCK = 120 -- where someone who joins during a race starts
+local AHEAD_OF_TRUCK = 170 -- where someone who joins during a race starts
 
-local current = Maps.create(Maps.getTheme(Config.Round.FirstMap), Random.new())
+local current = Maps.create(Maps.getTheme(Config.Round.FirstMap), Random.new(), 1)
 
 -- Rubble only bounces on this
 PhysicsService:RegisterCollisionGroup("Ground")
@@ -88,13 +87,6 @@ end
 
 -- A clear spot at the side of the road.
 local function getRoadside(distance: number, side: number): CFrame
-	-- Never next to a Puppy Hotel, or being rescued could knock it over.
-	for _, spot in current.Buildings do
-		local isHotel = math.abs(spot.Side) > current.Road.Width / 2
-		if isHotel and spot.Side * side > 0 and math.abs(spot.At - distance) < HOTEL_GAP then
-			distance = spot.At + HOTEL_GAP
-		end
-	end
 	return Road.getCFrame(current, distance, side * (current.Road.Width / 2 + EDGE_GAP))
 end
 

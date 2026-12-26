@@ -86,6 +86,7 @@ export type Theme = Look & {
 export type Map = Look & {
 	Theme: string,
 	Seed: number,
+	Players: number, -- how many players it was made for
 	Road: Road,
 	StartAt: number, -- where the truck starts, in studs along the road
 	FinishAt: number,

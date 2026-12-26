@@ -28,16 +28,18 @@ Edit scripts here, not in Studio: Rojo overwrites Studio's copy. The game builds
 - Colours and style of the screen: `src/client/Ui.luau`
 
 ## How maps are made
-Every round gets a new map. `src/shared/MapBuilder.luau` joins short road pieces from a theme into one long road, then puts buildings and Puppy Hotels on it at random. It keeps things fair: the road can't cross itself, the first buildings are easy, two super tough ones never come in a row, and the truck can never reach a Puppy Hotel.
+Every round gets a new map. `src/shared/MapBuilder.luau` joins short road pieces from a theme into one long road, then puts buildings and Puppy Hotels on it at random. It keeps things fair: the road can't cross itself, the first buildings are easy, two super tough ones never come in a row, and a Puppy Hotel only ever blocks half the road. The truck's route (`src/shared/TruckPath.luau`) is random too, but always takes the free half.
 
-A map's id is its theme and a number, such as `BigCity#4821`. The same id always gives the same map, so the server only has to send that. Only the stretch near the players is built at any moment.
+More players get a harder map: closer and tougher buildings, pairs side by side, and a slightly faster truck. Tune that under `Difficulty` in `Config.luau`.
 
-Buildings take 1, 2 (tough, brick) or 3 (super tough, steel) hits per block. A boosted hit counts as 3.
+A map's id is its theme, a random number and the number of players, such as `BigCity#4821#3`. The same id always gives the same map, so the server only has to send that. Only the stretch near the players is built at any moment.
+
+Buildings take 1, 2 (tough, brick) or 3 (super tough, steel) hits per block. A boosted hit counts as 3, except on a Puppy Hotel.
 
 ## Add a map theme
 1. Copy a file in `src/shared/Maps/`, such as `WindingHills.luau`, and change its `Id` and `Name`.
 2. List some road `Pieces`. Each is a few stretches with a `Length` in studs, and `Turn` is how many degrees a stretch bends. The builder flips pieces left to right by itself.
-3. Set the `Length` range, the `Kinds` of building, the `Gap` between them, and the share that are tough.
+3. Set the `Length` range (a one-minute race is about 3,200 studs times `Pace`), the `Kinds` of building, the `Gap` between them, and the share that are tough.
 4. Add the file to the list in `src/shared/Maps/init.luau`.
 5. Play it twice: doing nothing should lose, and good driving should win. If it is too hard, make `Gap` bigger, lower the tough shares, raise `HeadStart` or lower `Pace`.
 

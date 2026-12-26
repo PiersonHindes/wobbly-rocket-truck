@@ -20,7 +20,7 @@ local SETTLE_SECONDS = 0.6
 
 -- Buildings stand from a little behind the truck to well ahead of the leading player.
 local SHOW_BEHIND = 150
-local SHOW_AHEAD = 800
+local SHOW_AHEAD = 850
 local SHOW_SECONDS = 0.25
 
 local random = Random.new()
@@ -117,7 +117,8 @@ function Round.start()
 		showResult(won)
 		task.wait(Config.Round.ResultSeconds)
 		-- A new road and new buildings every time, even if the same theme wins again.
-		map = Maps.create(Votes.run(status, Maps.getTheme(map.Theme)), random)
+		local theme = Votes.run(status, Maps.getTheme(map.Theme))
+		map = Maps.create(theme, random, #Players:GetPlayers())
 	end
 end
 

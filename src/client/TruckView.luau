@@ -5,13 +5,27 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Effects = require(script.Parent:WaitForChild("Effects"))
+local Piles = require(script.Parent:WaitForChild("Piles"))
 local Rubble = require(script.Parent:WaitForChild("Rubble"))
 local Sounds = require(script.Parent:WaitForChild("Sounds"))
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local TruckPath = require(Shared:WaitForChild("TruckPath"))
 local Trucks = require(Shared:WaitForChild("Trucks"))
 
+local SPRING, DAMPING = 210, 13 -- bouncy, but it settles
+local BUMP_HEIGHT = 1.9 -- more than real life, so it shows from the high camera
+local CRUNCH_SECONDS = 0.12
+
+-- One springy movement: up and down, nose to tail, or side to side.
+type Spring = { at: number, speed: number }
+
 local TruckView = {}
+
+local function moveSpring(spring: Spring, goal: number, deltaTime: number): number
+	spring.speed += ((goal - spring.at) * SPRING - spring.speed * DAMPING) * deltaTime
+	spring.at += spring.speed * deltaTime
+	return spring.at
+end
 
 local function getSignText(truck: Model): string
 	local result = truck:GetAttribute("Result")
@@ -71,7 +85,48 @@ end
 local function watchTruck(truck: Model)
 	local sign = truck:WaitForChild("Sign")
 	local label = sign:WaitForChild("Label") :: TextLabel
-	local wobble = Trucks.get(truck:GetAttribute("Kind")).Wobble
+	local kind = Trucks.get(truck:GetAttribute("Kind"))
+	local wobble = kind.Wobble
+	local axle, track = kind.HitSize.Z * 0.38, kind.HitSize.X * 0.5
+	local lift: Spring = { at = 0, speed = 0 }
+	local pitch: Spring = { at = 0, speed = 0 }
+	local roll: Spring = { at = 0, speed = 0 }
+	local lastCrunch = 0
+
+	-- Rocks the truck over whatever its four wheels are on, and crushes it.
+	local function rideOver(path: CFrame, deltaTime: number, isMoving: boolean): CFrame
+		local wheels = {
+			path * Vector3.new(-track, 0, -axle),
+			path * Vector3.new(track, 0, -axle),
+			path * Vector3.new(-track, 0, axle),
+			path * Vector3.new(track, 0, axle),
+		}
+		local heights: { number } = {}
+		for index, wheel in wheels do
+			heights[index] = Piles.getHeight(wheel) * BUMP_HEIGHT
+		end
+		if isMoving then
+			local isCrunching = false
+			for index = 1, 2 do
+				isCrunching = Piles.press(wheels[index], deltaTime * 0.35, 1) or isCrunching
+			end
+			if isCrunching and os.clock() - lastCrunch > CRUNCH_SECONDS then
+				lastCrunch = os.clock()
+				local nose = path * Vector3.new(0, 1, -axle)
+				Effects.thud(nose)
+				Sounds.playAt("Crunch", nose)
+				Rubble.kick(nose, 9, path.LookVector * 26)
+			end
+		end
+		local front, back = (heights[1] + heights[2]) / 2, (heights[3] + heights[4]) / 2
+		local left, right = (heights[1] + heights[3]) / 2, (heights[2] + heights[4]) / 2
+		-- Long frames would make a spring explode.
+		local step = math.min(deltaTime, 1 / 30)
+		local up = moveSpring(lift, (front + back) / 2, step)
+		local nose = moveSpring(pitch, math.atan2(front - back, axle * 2), step)
+		local lean = moveSpring(roll, math.atan2(right - left, track * 2), step)
+		return path * CFrame.new(0, math.max(0, up), 0) * CFrame.Angles(nose, 0, lean)
+	end
 	local hasBlownUp, hasCelebrated = false, false
 
 	for _, part in truck:GetChildren() do
@@ -84,7 +139,7 @@ local function watchTruck(truck: Model)
 	fizz.player.Volume = fizz.volume
 
 	local connection: RBXScriptConnection
-	connection = RunService.PreSimulation:Connect(function()
+	connection = RunService.PreSimulation:Connect(function(deltaTime)
 		if not truck.Parent then
 			connection:Disconnect()
 			return
@@ -93,7 +148,8 @@ local function watchTruck(truck: Model)
 		local distance = TruckPath.getDistance(truck)
 		local isMoving = TruckPath.getCountdown(truck) == 0 and not truck:GetAttribute("Result")
 		local tilt = if isMoving then math.sin(distance * 0.6) * wobble else 0
-		truck:PivotTo(TruckPath.getCFrame(truck, distance) * CFrame.Angles(0, 0, math.rad(tilt)))
+		local path = TruckPath.getCFrame(truck, distance)
+		truck:PivotTo(rideOver(path, deltaTime, isMoving) * CFrame.Angles(0, 0, math.rad(tilt)))
 
 		-- The engine idles during the countdown and stops once the race is over.
 		engine.player.PlaybackSpeed = if isMoving then 0.75 else 0.5

@@ -146,7 +146,8 @@ local function hitBlock(block: BasePart, player: Player, power: number)
 		return
 	end
 	info.lastHits[player] = now
-	info.damage += power
+	-- A boost is no help against a Puppy Hotel.
+	info.damage += if info.building.isProtected then 1 else power
 	if info.damage >= info.building.strength or info.building.isCollapsing then
 		breakBlock(block, player)
 	else
@@ -218,9 +219,6 @@ local function toughen(block: BasePart, strength: number)
 		block.Material = Enum.Material.Brick
 		block.Color = block.Color:Lerp(Color3.new(0, 0, 0), 0.18)
 	end
-	if strength > 1 then
-		block:SetAttribute("Strength", strength)
-	end
 end
 
 local function build(
@@ -274,7 +272,10 @@ local function build(
 					damage = 0,
 					lastHits = {},
 				}
-				toughen(block, strength)
+				block:SetAttribute("Strength", if strength > 1 then strength else nil)
+				if not kind.IsProtected then
+					toughen(block, strength)
+				end
 				for _, support in supports do
 					table.insert(blockInfo[support].above, block)
 				end

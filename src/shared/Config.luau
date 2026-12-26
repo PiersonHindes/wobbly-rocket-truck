@@ -6,19 +6,20 @@ return {
 
 	-- Speeds are in studs per second. A walking player does 16.
 	Bulldozer = {
-		ForwardSpeed = 40,
-		ReverseSpeed = 25,
-		TurnSpeed = 145, -- degrees per second
+		ForwardSpeed = 56,
+		ReverseSpeed = 36,
+		TurnSpeed = 165, -- degrees per second
 		TurnEaseIn = 0.22, -- seconds of holding to reach full turning; higher = gentler taps
 		TurnEaseOut = 0.12, -- seconds to straighten up after letting go
-		Acceleration = 65, -- how quickly it reaches top speed, and brakes
+		Acceleration = 95, -- how quickly it reaches top speed, and brakes
 		SideGrip = 170, -- higher = less sliding sideways in turns
 		TurnPower = 900, -- higher = turns start and stop more sharply
 	},
 
 	-- A burst of speed that also hits harder. Everyone gets the same one.
 	Boost = {
-		Speed = 64,
+		Speed = 90,
+		ViewKick = 9, -- how much wider the view gets, in degrees, so it feels fast
 		Seconds = 2.5,
 		RechargeSeconds = 9,
 		PerBlock = 0.025, -- share of a full charge you gain for each block you smash
@@ -29,6 +30,16 @@ return {
 		VoteSeconds = 10, -- how long everyone has to pick the next map
 		VoteEarlySeconds = 2, -- the vote ends this soon after the last person has picked
 		FirstMap = "ToyTown", -- a new server starts here
+	},
+
+	-- More players get a harder map. Each player after the first adds this much.
+	Difficulty = {
+		MostPlayers = 8,
+		CloserBuildings = 0.035, -- share taken off the gaps between buildings
+		TruckPace = 0.012, -- share added to the truck's speed
+		Tough = 0.02, -- added to the share of tough buildings
+		SuperTough = 0.015,
+		Pairs = 0.075, -- added to the chance of two buildings side by side
 	},
 
 	Parking = {
@@ -69,20 +80,33 @@ return {
 		CollapseGap = 0.04, -- seconds between blocks in a collapse
 		CollapseSeconds = 1.3, -- big buildings fall faster, so none takes longer than this
 		FallDelay = 0.12, -- how long a block hangs after losing its support
-		SlowPerBlock = 0.18, -- share of speed lost per block hit
-		SlowestSpeed = 12, -- smashing never slows you below this
+		-- Smashing slows you down smoothly, like ploughing into something heavy.
+		LoadPerBlock = 0.13, -- how much each block weighs you down, as a share of your speed
+		MostLoad = 0.55, -- ordinary buildings never slow you more than this
+		LoadFade = 1.9, -- how quickly that weight goes again, per second
+		SlowEase = 11, -- higher = slows down more suddenly
+		RecoverEase = 7, -- higher = picks up speed again more quickly
+		SlowGrip = 2.4, -- how much harder the brakes work while ploughing
+		ToughCrawl = 20, -- speed while pushing through a tough wall
+		SuperToughCrawl = 13,
+		HotelCrawl = 8,
+		HotelCushion = 18, -- starts slowing this many studs before a Puppy Hotel
+		PushDepth = 4, -- how far a tough wall buckles before it breaks
 		DriverReach = 0.4, -- how far ahead of the bulldozer blocks break
 		ServerReach = 1, -- a little more generous, to allow for lag
-		HitSeconds = 0.35, -- pushing on a tough block hits it again this often
-		ServerHitSeconds = 0.28, -- a little quicker, to allow for lag
+		HitSeconds = 0.22, -- pushing on a tough block hits it again this often
+		ServerHitSeconds = 0.17, -- a little quicker, to allow for lag
 		BoostPower = 3, -- a boosted hit counts as this many
 		GuessSeconds = 2, -- how long the server has to agree with a hit
 	},
 
 	Rubble = {
-		MaxPieces = 150, -- never more than this on screen
-		PiecesPerBlock = 6,
-		Lifetime = 2.6,
+		MaxPieces = 170, -- never more than this on screen
+		MaxSlabs = 30, -- big pieces of upper floors, falling at once
+		PiecesPerBlock = 7,
+		MaxPileParts = 150, -- rubble left lying in the road
+		PiecesPerPile = 14,
+		Lifetime = 3,
 		ShrinkTime = 0.5,
 		Spread = 4, -- how hard pieces fly apart
 	},

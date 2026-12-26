@@ -46,7 +46,33 @@ function TruckPath.getDistance(truck: Instance): number
 	return math.clamp(driven, 0, TruckPath.getLength(truck))
 end
 
-type Waypoint = { distance: number, sideways: number }
+-- Lean says whether the truck turns early (below 1) or late (above 1) on the way to this point.
+type Waypoint = { distance: number, sideways: number, lean: number }
+
+type Move = "Hold" | "Drift" | "Swerve" | "Jink"
+
+local MOVES: { { move: Move, chance: number } } = {
+	{ move = "Swerve", chance = 0.42 },
+	{ move = "Jink", chance = 0.2 }, -- short and sudden
+	{ move = "Drift", chance = 0.2 }, -- long and gentle
+	{ move = "Hold", chance = 0.18 }, -- straight on, to keep everyone guessing
+}
+local STEEPEST = 0.42 -- most studs sideways per stud forwards
+local HOTEL_CLEARANCE = 3.5 -- studs between the truck and a Puppy Hotel
+local HOTEL_HALF_WIDTH, HOTEL_HALF_DEPTH = 10, 7
+
+local function pickMove(random: Random, last: Move): Move
+	local roll = random:NextNumber()
+	for _, option in MOVES do
+		roll -= option.chance
+		if roll <= 0 then
+			-- Never holds or drifts twice running.
+			local isCalm = option.move == "Hold" or option.move == "Drift"
+			return if isCalm and option.move == last then "Swerve" else option.move
+		end
+	end
+	return "Swerve"
+end
 
 -- The same seed always gives the same path, so the server and every device agree on it.
 -- Only the latest path is kept, because there is only ever one truck.
@@ -64,19 +90,70 @@ local function getWaypoints(truck: Instance): { Waypoint }
 	end
 
 	local random = Random.new(seed)
-	local width = math.min(kind.WeaveWidth, (map.Road.Width - kind.HitSize.X) / 2 - ROAD_EDGE_GAP)
+	local widest = (map.Road.Width - kind.HitSize.X) / 2 - ROAD_EDGE_GAP
+	local width = math.min(kind.WeaveWidth, widest)
 	local length = map.FinishAt - map.StartAt
-	local waypoints: { Waypoint } = { { distance = STRAIGHT_START, sideways = 0 } }
+	local waypoints: { Waypoint } = { { distance = STRAIGHT_START, sideways = 0, lean = 1 } }
 	local distance, sideways = STRAIGHT_START, 0
-	while distance < length do
-		distance += random:NextNumber(kind.SwerveMin, kind.SwerveMax)
-		local nextSideways = random:NextNumber(-width, width)
-		while math.abs(nextSideways - sideways) < kind.SwerveChange do
-			nextSideways = random:NextNumber(-width, width)
-		end
-		sideways = nextSideways
-		table.insert(waypoints, { distance = distance, sideways = sideways })
+	local lastMove: Move = "Hold"
+
+	local function add(at: number, side: number, lean: number)
+		distance, sideways = at, side
+		table.insert(waypoints, { distance = at, sideways = side, lean = lean })
 	end
+
+	-- Swerves about at random until this far along the road.
+	local function wander(untilDistance: number)
+		while distance < untilDistance do
+			local move = pickMove(random, lastMove)
+			lastMove = move
+			local swerve = random:NextNumber(kind.SwerveMin, kind.SwerveMax)
+			local nextDistance, nextSideways = swerve, sideways
+			if move == "Hold" then
+				nextDistance = swerve * random:NextNumber(0.5, 1.1)
+			elseif move == "Drift" then
+				nextDistance = swerve * random:NextNumber(1.3, 2)
+				nextSideways += random:NextNumber(-0.5, 0.5) * width
+			else
+				-- Anywhere on the road, so it can swerve the same way twice as easily as back.
+				if move == "Jink" then
+					nextDistance = swerve * random:NextNumber(0.55, 0.75)
+				end
+				repeat
+					nextSideways = random:NextNumber(-width, width)
+				until math.abs(nextSideways - sideways) >= kind.SwerveChange * 0.7
+			end
+			nextSideways = math.clamp(nextSideways, -width, width)
+			local change = math.abs(nextSideways - sideways)
+			nextDistance = math.max(nextDistance, change / STEEPEST)
+			add(distance + nextDistance, nextSideways, random:NextNumber(0.75, 1.35))
+		end
+	end
+
+	for _, spot in map.Buildings do
+		if spot.Kind ~= "PuppyHotel" then
+			continue
+		end
+		-- Get into the free half of the road before the hotel, and stay there until it is behind.
+		local at = spot.At - map.StartAt
+		local reach = kind.HitSize.Z / 2 + HOTEL_HALF_DEPTH + 3
+		local near = math.abs(spot.Side) - HOTEL_HALF_WIDTH - kind.HitSize.X / 2 - HOTEL_CLEARANCE
+		local away = -math.sign(spot.Side)
+		local closest, furthest = -near, widest -- measured away from the hotel
+		local side = away * random:NextNumber(closest, math.min(furthest, closest + 7))
+		local change = (width + widest) / STEEPEST
+		wander(at - reach - change - kind.SwerveMax)
+		-- Any move that ran on too far is dropped, so there is always room to get across.
+		while #waypoints > 1 and waypoints[#waypoints].distance > at - reach - change do
+			table.remove(waypoints)
+		end
+		local last = waypoints[#waypoints]
+		distance, sideways = last.distance, last.sideways
+		add(at - reach, side, 1)
+		local after = away * random:NextNumber(closest, math.min(furthest, closest + 7))
+		add(at + reach, after, 1)
+	end
+	wander(length)
 	lastKey, lastWaypoints = key, waypoints
 	return waypoints
 end
@@ -87,6 +164,7 @@ local function getSideways(waypoints: { Waypoint }, distance: number): number
 		local from, to = waypoints[index - 1], waypoints[index]
 		if distance <= to.distance then
 			local t = math.clamp((distance - from.distance) / (to.distance - from.distance), 0, 1)
+			t = t ^ to.lean
 			return from.sideways + (to.sideways - from.sideways) * t * t * (3 - 2 * t)
 		end
 	end

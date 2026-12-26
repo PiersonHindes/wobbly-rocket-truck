@@ -17,6 +17,7 @@ local settings = Config.Camera
 
 local FollowCamera = {}
 
+local NORMAL_VIEW = 70 -- degrees
 local FLAT = Vector3.new(1, 0, 1)
 local PROP_GAP = 4 -- fades scenery that comes this close to hiding you
 
@@ -90,8 +91,9 @@ local function fadeProps(eye: Vector3, target: Vector3)
 	end
 end
 
--- getChassis returns the bulldozer you are driving, or nil.
-function FollowCamera.start(getChassis: () -> BasePart?)
+-- getChassis returns the bulldozer you are driving, or nil. isBoosting widens the view a little.
+function FollowCamera.start(getChassis: () -> BasePart?, isBoosting: () -> boolean)
+	local kick = 0
 	local heading: number? = nil
 
 	RunService:BindToRenderStep(
@@ -107,6 +109,7 @@ function FollowCamera.start(getChassis: () -> BasePart?)
 				if heading then
 					heading = nil
 					camera.CameraType = Enum.CameraType.Custom
+					camera.FieldOfView = NORMAL_VIEW
 					fadeBlockers(camera, nil)
 				end
 				return
@@ -126,6 +129,9 @@ function FollowCamera.start(getChassis: () -> BasePart?)
 			camera.CameraType = Enum.CameraType.Scriptable
 			camera.CFrame = CFrame.lookAt(eye, focus) * Effects.getShake(deltaTime)
 			camera.Focus = chassis.CFrame
+			local goalKick = if isBoosting() then Config.Boost.ViewKick else 0
+			kick += (goalKick - kick) * (1 - math.exp(-6 * deltaTime))
+			camera.FieldOfView = NORMAL_VIEW + kick
 			fadeBlockers(camera, chassis.Position)
 			fadeProps(eye, chassis.Position)
 		end
