@@ -9,10 +9,12 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local BuildingKinds = require(Shared:WaitForChild("BuildingKinds"))
 local Maps = require(Shared:WaitForChild("Maps"))
 local Backdrop = require(script.Parent:WaitForChild("Backdrop"))
+local Garage = require(script.Parent:WaitForChild("Garage"))
 local Mood = require(script.Parent:WaitForChild("Mood"))
 local Props = require(script.Parent:WaitForChild("Props"))
 local Road = require(Shared:WaitForChild("Road"))
 local SideStreets = require(script.Parent:WaitForChild("SideStreets"))
+local TruckPath = require(Shared:WaitForChild("TruckPath"))
 local Types = require(Shared.Maps:WaitForChild("Types"))
 
 local BEND_STEP = 10 -- bends are made of flat slabs this long
@@ -28,6 +30,7 @@ local SEE_BEHIND, SEE_AHEAD = 260, 1000
 local BUILD_SECONDS = 0.0025 -- time spent on new scenery each frame, so nothing ever stutters
 local HURRY_SECONDS = 0.02 -- and when something close by is still missing
 local HURRY_DISTANCE = 450
+local JOIN_AHEAD = 170 -- where someone who joins a race starts, ahead of the truck (see World.luau)
 
 -- A wet road is darker and shines.
 local WET_COLOR, WET_DARKER, WET_SHINE = Color3.fromRGB(34, 32, 32), 0.6, 0.16
@@ -513,6 +516,19 @@ local function moveScenery(near: Vector3)
 	Workspace:BulkMoveTo(parts, places, Enum.BulkMoveMode.FireCFrameChanged)
 end
 
+-- Where to draw the map from. That is the camera, except in the garage: then it is the spot where you
+-- will start, so everything is ready before you leave.
+function MapView.getViewpoint(camera: Camera): Vector3
+	local map = shownMap
+	if not map or not Garage.contains(camera.CFrame.Position) then
+		return camera.CFrame.Position
+	end
+	local truck = Workspace:FindFirstChild("Truck")
+	local driven = if truck then TruckPath.getDistance(truck) else 0
+	local start = if driven > 0 then map.StartAt + driven + JOIN_AHEAD else 0
+	return Road.getCFrame(map, math.min(start, map.FinishAt)).Position
+end
+
 -- Scenery tall enough to hide a bulldozer, for the camera to fade.
 function MapView.getTallProps(): { Props.Tall }
 	return tallProps
@@ -531,7 +547,7 @@ function MapView.start()
 	RunService.PreRender:Connect(function()
 		local camera = Workspace.CurrentCamera
 		if camera and shownMap and folder then
-			local at = Road.getNearest(shownMap, camera.CFrame.Position)
+			local at = Road.getNearest(shownMap, MapView.getViewpoint(camera))
 			updateChunks(shownMap, folder, at)
 			build()
 			Backdrop.follow(camera.CFrame.Position)

@@ -243,6 +243,11 @@ local function dress()
 	end
 end
 
+-- Whether this spot is up in the garage. The camera stays here for a moment after the garage has gone.
+function Garage.contains(position: Vector3): boolean
+	return position.Y > PLACE.Position.Y / 2
+end
+
 function Garage.show()
 	if garage then
 		return

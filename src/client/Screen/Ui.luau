@@ -1,7 +1,9 @@
 --!strict
 -- The look of everything on screen: colours, text, panels, buttons and small animations.
 -- Every screen builds itself from these, so they all match.
+local GuiService = game:GetService("GuiService")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 
 local POP = TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 local PRESS = TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
@@ -126,6 +128,20 @@ function Ui.sideButton(name: string, icon: string, color: Color3, onPress: () ->
 	size.MaxSize = Vector2.new(76, 76)
 	size.Parent = button
 	return button
+end
+
+-- With a controller, something always has to be selected or no button can be pressed. Call it every
+-- frame while this button is on screen. It leaves any other choice the player has made alone.
+function Ui.keepSelected(button: GuiButton)
+	local isGamepad = UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
+	if isGamepad and not GuiService.SelectedObject then
+		GuiService.SelectedObject = button
+	end
+end
+
+-- Gives the controller back to driving.
+function Ui.clearSelected()
+	GuiService.SelectedObject = nil
 end
 
 -- Changes text only when it is different. Returns whether it changed.

@@ -9,6 +9,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local BuildingKinds = require(Shared:WaitForChild("BuildingKinds"))
 local Maps = require(Shared:WaitForChild("Maps"))
+local MapView = require(script.Parent:WaitForChild("MapView"))
 
 local DETAIL_DISTANCE = 1200 -- studs from the camera: every building that is standing
 local LIT_SHARE = 0.68 -- share of windows with the light on at night
@@ -240,7 +241,7 @@ function BuildingView.start()
 		end
 		local best: Model? = nil
 		local bestDistance = DETAIL_DISTANCE
-		local eye = camera.CFrame.Position
+		local eye = MapView.getViewpoint(camera)
 		for model in waiting do
 			local distance = (model:GetPivot().Position - eye).Magnitude
 			if distance < bestDistance then

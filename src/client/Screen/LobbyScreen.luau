@@ -58,6 +58,7 @@ function LobbyScreen.start(gui: ScreenGui, race: Frame, getChassis: () -> BasePa
 	message.Parent = screen
 
 	local bests: { [string]: TextLabel } = {}
+	local buttons: { TextButton } = {}
 	for index, choice in CHOICES do
 		local button = Ui.button(choice.mode, choice.color, function()
 			if Attributes.isInLobby(player) then
@@ -87,6 +88,7 @@ function LobbyScreen.start(gui: ScreenGui, race: Frame, getChassis: () -> BasePa
 		local best = Ui.text("Best", UDim2.fromScale(0.9, 0.16), UDim2.fromScale(0.5, 0.79), 20)
 		best.Parent = button
 		bests[choice.mode] = best
+		buttons[index] = button
 	end
 
 	local function update()
@@ -123,6 +125,7 @@ function LobbyScreen.start(gui: ScreenGui, race: Frame, getChassis: () -> BasePa
 			Garage.show()
 		else
 			Garage.hide()
+			Ui.clearSelected()
 		end
 	end
 
@@ -133,6 +136,7 @@ function LobbyScreen.start(gui: ScreenGui, race: Frame, getChassis: () -> BasePa
 			if not isShown then
 				setShown(true)
 			end
+			Ui.keepSelected(buttons[1])
 		elseif isShown then
 			-- Stay in the garage while your bulldozer gets ready, so you never see the join.
 			chosenAt = chosenAt or os.clock()

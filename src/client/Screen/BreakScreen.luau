@@ -72,11 +72,14 @@ function BreakScreen.start(gui: GuiObject)
 			ShopScreen.setOpen(isBreak, "Upgrade")
 			if isBreak then
 				Ui.pop(barScale, 0.7)
+			else
+				Ui.clearSelected()
 			end
 		end
 		if not isBreak then
 			return
 		end
+		Ui.keepSelected(readyButton)
 		Ui.setText(nextMap, `Next: {Maps.getTheme(status:GetAttribute("NextMap")).Name}`)
 
 		local left = Attributes.getNumber(status, "BreakEndsAt") - Workspace:GetServerTimeNow()
