@@ -19,15 +19,13 @@ export type Road = RoadLook & {
 	Pieces: { RoadPiece },
 }
 
--- Kind is a name from src/server/BuildingKinds.luau. At is studs along the road, and Side is
+-- Kind is a name from src/shared/BuildingKinds.luau, which also says how tough it is. At is studs along the road, and Side is
 -- studs to the right of the middle (negative = left).
--- Strength is how many hits each block takes: 1 (normal), 2 (tough) or 3 (super tough).
 -- Style picks one of the kind's colour schemes and signs.
 export type BuildingSpot = {
 	Kind: string,
 	At: number,
 	Side: number,
-	Strength: number?,
 	Style: number?,
 }
 
@@ -59,6 +57,12 @@ export type Lighting = {
 	Contrast: number,
 }
 
+-- What fills the horizon, all the way round the map. See src/client/World/Backdrop.luau.
+export type Backdrop = {
+	Shape: "Hills" | "Towers" | "Mesas" | "Mountains",
+	Colors: { Color3 },
+}
+
 type Look = {
 	Id: string,
 	Name: string,
@@ -69,6 +73,7 @@ type Look = {
 	GroundColor: Color3,
 	GroundMaterial: Enum.Material,
 	Scenery: { SceneryRule },
+	Backdrop: Backdrop,
 	Weather: ("Snow" | "Leaves")?,
 	Lighting: Lighting,
 }
@@ -78,10 +83,7 @@ export type Theme = Look & {
 	Pieces: { { RoadPiece } }, -- short stretches of road, joined in a random order
 	Length: NumberRange, -- how long the whole road can be, in studs
 	Kinds: { string }, -- buildings to pick from; list one twice to see it more often
-	NeverTough: { string }?, -- buildings that are already hard work
 	Gap: NumberRange, -- studs from one building to the next
-	ToughShare: number, -- share of buildings that take 2 hits, from 0 to 1
-	SuperToughShare: number, -- and 3 hits
 	HotelGap: NumberRange, -- studs between Puppy Hotels
 }
 

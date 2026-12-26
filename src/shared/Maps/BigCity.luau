@@ -40,13 +40,14 @@ local theme: Types.Theme = {
 	},
 	Length = NumberRange.new(1950, 2450),
 	Kinds = { "Shop", "Shop", "Apartment", "Apartment", "Office", "Office", "Tower" },
-	NeverTough = { "Office", "Tower" },
 	Gap = NumberRange.new(100, 142),
-	ToughShare = 0.18,
-	SuperToughShare = 0.1,
 	HotelGap = NumberRange.new(850, 1150),
 	GroundColor = rgb(172, 176, 184),
 	GroundMaterial = Enum.Material.SmoothPlastic,
+	Backdrop = {
+		Shape = "Towers",
+		Colors = { rgb(130, 150, 190), rgb(186, 160, 164), rgb(158, 176, 200), rgb(204, 188, 160) },
+	},
 	Scenery = {
 		{
 			Prop = "CitySide",
@@ -91,6 +92,15 @@ local theme: Types.Theme = {
 			},
 		},
 		{ Prop = "Cloud", Every = 170, Out = 60, Spread = 80, Scale = NumberRange.new(1, 1.6) },
+		{
+			Prop = "Skyscraper",
+			Every = 74,
+			Out = 150,
+			Spread = 60,
+			Offset = 10,
+			Scale = NumberRange.new(1.5, 2.2),
+			Colors = { rgb(140, 158, 195), rgb(196, 166, 158), rgb(168, 186, 196) },
+		},
 	},
 	Lighting = {
 		ClockTime = 15,

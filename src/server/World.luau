@@ -9,7 +9,8 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Maps = require(ReplicatedStorage.Shared.Maps)
 local Road = require(ReplicatedStorage.Shared.Road)
 
-local GROUND_MARGIN = 520 -- how much bigger the ground is than the road, both sides together
+local GROUND_MARGIN = 4400 -- how much bigger the ground is than the road, both sides together.
+-- The edge has to be out of sight behind the hills (see src/client/World/Backdrop.luau).
 local LARGEST_PART = 2048 -- Roblox's limit
 local EDGE_GAP = 6 -- how far past the road edge a rescued bulldozer is put
 local AHEAD_OF_TRUCK = 170 -- where someone who joins during a race starts

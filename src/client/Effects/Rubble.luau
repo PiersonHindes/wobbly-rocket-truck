@@ -17,9 +17,11 @@ local pieces: { Piece } = {}
 local nextIndex = 1
 
 -- Whole pieces of upper floors, which fall and then shatter on the ground.
-type Slab = { part: Part, age: number, isActive: boolean }
+-- Each is a copy of the real wall, with its windows and doors still on it.
+type Slab = { part: BasePart, age: number }
 local slabs: { Slab } = {}
-local SLAB_SECONDS = 2.5 -- shatters by then, wherever it is
+local SLAB_SECONDS = 4 -- shatters by then, wherever it is
+local FLOAT = 0.5 -- share of gravity taken off slabs, so they sail through the air
 local onLanded: (position: Vector3) -> () = function(_position: Vector3) end
 
 local Rubble = {}
@@ -44,20 +46,9 @@ function Rubble.start(landed: (position: Vector3) -> ())
 		table.insert(pieces, { part = part, size = Vector3.one, age = 0, isActive = false })
 	end
 
-	for _ = 1, settings.MaxSlabs do
-		local part = Instance.new("Part")
-		part.Name = "Slab"
-		part.CollisionGroup = "Rubble"
-		part.CanTouch = false
-		part.CanQuery = false
-		table.insert(slabs, { part = part, age = 0, isActive = false })
-	end
-
 	RunService.Heartbeat:Connect(function(deltaTime)
-		for _, slab in slabs do
-			if not slab.isActive then
-				continue
-			end
+		for index = #slabs, 1, -1 do
+			local slab = slabs[index]
 			slab.age += deltaTime
 			local part = slab.part
 			-- Shatters when its lowest corner gets near the ground.
@@ -65,12 +56,13 @@ function Rubble.start(landed: (position: Vector3) -> ())
 			local reach = math.abs(up.XVector.Y) * size.X
 				+ math.abs(up.YVector.Y) * size.Y
 				+ math.abs(up.ZVector.Y) * size.Z
-			local isDown = part.Position.Y - reach < 0.6 and slab.age > 0.12
+			local isFalling = part.AssemblyLinearVelocity.Y < 2
+			local isDown = isFalling and part.Position.Y - reach < 0.6 and slab.age > 0.12
 			if isDown or slab.age > SLAB_SECONDS then
-				slab.isActive = false
-				throwPieces(part, part.AssemblyLinearVelocity * Vector3.new(0.6, 0, 0.6), 6, 1.15)
+				table.remove(slabs, index)
+				throwPieces(part, part.AssemblyLinearVelocity * Vector3.new(0.6, 0, 0.6), 5, 1.15)
 				onLanded(part.Position)
-				part.Parent = nil
+				part:Destroy()
 			end
 		end
 		for _, piece in pieces do
@@ -91,6 +83,13 @@ end
 
 function throwPieces(block: BasePart, push: Vector3, count: number, scale: number)
 	local folder = Workspace:FindFirstChild("Rubble")
+	-- Bits of window, door and trim fly out among the wall.
+	local colors = { block.Color, block.Color, block.Color, block.Color:Lerp(Color3.new(), 0.2) }
+	for _, detail in block:GetChildren() do
+		if detail:IsA("BasePart") and #colors < 9 then
+			table.insert(colors, detail.Color)
+		end
+	end
 	for _ = 1, count do
 		local piece = pieces[nextIndex]
 		nextIndex = nextIndex % #pieces + 1
@@ -113,7 +112,8 @@ function throwPieces(block: BasePart, push: Vector3, count: number, scale: numbe
 
 		local part = piece.part
 		part.Size = size
-		part.Color = block.Color
+		part.Color = colors[random:NextInteger(1, #colors)]
+		part.Material = block.Material
 		part.CFrame = block.CFrame
 			* CFrame.new(spot)
 			* CFrame.Angles(random:NextNumber(0, 6), random:NextNumber(0, 6), 0)
@@ -130,31 +130,62 @@ function Rubble.burst(block: BasePart, push: Vector3)
 	throwPieces(block, push, settings.PiecesPerBlock, 1)
 end
 
--- Drops a block from an upper floor in one piece. It topples the way it was pushed.
-function Rubble.fall(block: BasePart, push: Vector3)
-	for _, slab in slabs do
-		if not slab.isActive then
-			slab.isActive = true
-			slab.age = 0
-			local part = slab.part
-			part.Size = block.Size * 0.94
-			part.Color = block.Color
-			part.Material = block.Material
-			part.CFrame = block.CFrame
-			part.Parent = Workspace:FindFirstChild("Rubble")
-			part.AssemblyLinearVelocity = push * random:NextNumber(0.25, 0.5)
-				+ Vector3.new(
-					random:NextNumber(-5, 5),
-					random:NextNumber(-4, 5),
-					random:NextNumber(-5, 5)
-				)
-			local topple = UP:Cross(push) * 0.06
-			part.AssemblyAngularVelocity = topple
-				+ random:NextUnitVector() * random:NextNumber(0.4, 1.6)
-			return
+-- Sends a copy of a block flying in one piece, with everything stuck to it.
+function Rubble.launch(block: BasePart, velocity: Vector3)
+	if #slabs >= settings.MaxSlabs then
+		throwPieces(block, velocity * 0.6, 3, 1.3)
+		return
+	end
+	local part = block:Clone()
+	part.Name = "Slab"
+	for _, tag in part:GetTags() do
+		part:RemoveTag(tag) -- it isn't a real block, so nothing should treat it as one
+	end
+	part.CollisionGroup = "Rubble"
+	part.CanTouch = false
+	part.CanQuery = false
+	part.CanCollide = true
+	part.LocalTransparencyModifier = 0
+	-- A little smaller, so it doesn't catch on the pieces beside it.
+	part.Size = block.Size * 0.96
+	for _, detail in part:GetChildren() do
+		if detail:IsA("BasePart") then
+			local weld = Instance.new("WeldConstraint")
+			weld.Part0, weld.Part1 = part, detail
+			weld.Parent = detail
+			detail.Massless = true
+			detail.LocalTransparencyModifier = 0
+			detail.Anchored = false
 		end
 	end
-	Rubble.burst(block, push) -- too many falling already
+	local spot = Instance.new("Attachment")
+	spot.Parent = part
+	local lift = Instance.new("VectorForce")
+	lift.Attachment0 = spot
+	lift.RelativeTo = Enum.ActuatorRelativeTo.World
+	lift.ApplyAtCenterOfMass = true
+	lift.Force = Vector3.new(0, part.AssemblyMass * Workspace.Gravity * FLOAT, 0)
+	lift.Parent = part
+	part.Anchored = false
+	part.Parent = Workspace:FindFirstChild("Rubble")
+	lift.Force = Vector3.new(0, part.AssemblyMass * Workspace.Gravity * FLOAT, 0)
+	part.AssemblyLinearVelocity = velocity
+	part.AssemblyAngularVelocity = UP:Cross(velocity) * 0.05
+		+ random:NextUnitVector() * random:NextNumber(0.8, 3)
+	table.insert(slabs, { part = part, age = 0 })
+end
+
+-- Drops a block from an upper floor in one piece. It topples the way it was pushed.
+function Rubble.fall(block: BasePart, push: Vector3)
+	Rubble.launch(
+		block,
+		push * random:NextNumber(0.35, 0.6)
+			+ Vector3.new(
+				random:NextNumber(-6, 6),
+				random:NextNumber(0, 10),
+				random:NextNumber(-6, 6)
+			)
+	)
 end
 
 -- Knocks loose pieces out of the way of something heavy.

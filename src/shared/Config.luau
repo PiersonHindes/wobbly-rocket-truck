@@ -37,8 +37,7 @@ return {
 		MostPlayers = 8,
 		CloserBuildings = 0.035, -- share taken off the gaps between buildings
 		TruckPace = 0.012, -- share added to the truck's speed
-		Tough = 0.02, -- added to the share of tough buildings
-		SuperTough = 0.015,
+		Tough = 0.06, -- added to the chance of picking a tough kind of building
 		Pairs = 0.075, -- added to the chance of two buildings side by side
 	},
 
@@ -76,7 +75,7 @@ return {
 	},
 
 	Smashing = {
-		CollapseAt = 0.6, -- the whole building falls once this share of its bottom blocks is gone
+		CollapseAt = 0.45, -- the whole building falls once this share of its bottom blocks is gone
 		CollapseGap = 0.04, -- seconds between blocks in a collapse
 		CollapseSeconds = 1.3, -- big buildings fall faster, so none takes longer than this
 		FallDelay = 0.12, -- how long a block hangs after losing its support
@@ -101,11 +100,11 @@ return {
 	},
 
 	Rubble = {
-		MaxPieces = 170, -- never more than this on screen
-		MaxSlabs = 30, -- big pieces of upper floors, falling at once
-		PiecesPerBlock = 7,
-		MaxPileParts = 150, -- rubble left lying in the road
-		PiecesPerPile = 14,
+		MaxPieces = 230, -- never more than this on screen
+		MaxSlabs = 45, -- big pieces of wall and roof in the air at once
+		PiecesPerBlock = 8,
+		MaxPileParts = 190, -- rubble left lying in the road
+		PiecesPerPile = 18,
 		Lifetime = 3,
 		ShrinkTime = 0.5,
 		Spread = 4, -- how hard pieces fly apart

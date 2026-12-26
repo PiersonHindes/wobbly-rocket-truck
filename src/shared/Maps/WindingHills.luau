@@ -31,11 +31,13 @@ local theme: Types.Theme = {
 	Length = NumberRange.new(2650, 3350),
 	Kinds = { "Cottage", "Cottage", "Barn", "Barn", "Windmill" },
 	Gap = NumberRange.new(60, 88),
-	ToughShare = 0.25,
-	SuperToughShare = 0.12,
 	HotelGap = NumberRange.new(950, 1300),
 	GroundColor = rgb(134, 184, 84),
 	GroundMaterial = Enum.Material.Grass,
+	Backdrop = {
+		Shape = "Hills",
+		Colors = { rgb(126, 176, 82), rgb(150, 188, 92), rgb(108, 158, 74) },
+	},
 	Scenery = {
 		{
 			Prop = "FarmSide",
@@ -83,15 +85,24 @@ local theme: Types.Theme = {
 		{ Prop = "Sheep", Every = 65, Out = 12, Spread = 26, Offset = 12, Sides = "Alternate" },
 		{ Prop = "FlowerPatch", Every = 48, Out = 6, Spread = 30, Offset = 20 },
 		{ Prop = "CropField", Every = 150, Out = 45, Spread = 6, Offset = 60, Sides = "Alternate" },
-		{
-			Prop = "Hill",
-			Every = 130,
-			Out = 100,
-			Spread = 50,
-			Scale = NumberRange.new(0.9, 1.6),
-			Colors = { rgb(124, 176, 80), rgb(150, 190, 90) },
-		},
 		{ Prop = "Cloud", Every = 190, Out = 50, Spread = 110, Scale = NumberRange.new(1, 1.8) },
+		{
+			Prop = "FarHouse",
+			Every = 130,
+			Out = 160,
+			Spread = 110,
+			Offset = 60,
+			Colors = { rgb(245, 232, 205), rgb(200, 84, 70), rgb(235, 200, 180) },
+		},
+		{
+			Prop = "FarTree",
+			Every = 14,
+			Out = 125,
+			Spread = 180,
+			Offset = 4,
+			Scale = NumberRange.new(0.9, 1.8),
+			Colors = { rgb(98, 156, 70), rgb(132, 176, 70), rgb(214, 156, 72) },
+		},
 	},
 	Weather = "Leaves",
 	Lighting = {

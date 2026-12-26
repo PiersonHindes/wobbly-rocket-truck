@@ -30,6 +30,7 @@ local at = CFrame.new
 local UPRIGHT = CFrame.Angles(0, 0, math.pi / 2) -- cylinders point along X until turned
 
 local WOOD = rgb(134, 94, 62)
+local LEAVES = Enum.Material.Grass -- soft, so trees never shine like plastic
 local WHITE = rgb(248, 248, 244)
 local DARK = rgb(60, 62, 70)
 local SNOW = rgb(240, 246, 252)
@@ -40,8 +41,8 @@ end
 
 local Props: { [string]: (add: Add, look: Look) -> () } = {}
 
-local WARM = rgb(255, 214, 130)
-local SOFT_WARM = rgb(188, 160, 124)
+local WARM = rgb(240, 176, 92)
+local SOFT_WARM = rgb(158, 112, 66)
 local GLASS = rgb(185, 225, 242)
 local UNLIT = rgb(52, 62, 96)
 
@@ -62,7 +63,7 @@ end
 
 -- Windows on houses in the distance. About two in three are lit at night.
 local function window(add: Add, look: Look, size: Vector3, offset: CFrame)
-	if look.isDark and look.random:NextNumber() < (if size.X > 20 then 0.5 else 0.33) then
+	if look.isDark and look.random:NextNumber() < (if size.X > 20 then 0.62 else 0.33) then
 		add(size, offset, UNLIT)
 	else
 		glow(add, look, size, offset, GLASS)
@@ -94,36 +95,71 @@ end
 function Props.RoundTree(add, look)
 	local green = look.color or rgb(92, 170, 84)
 	pole(add, 7, 1.6, 0, 0, WOOD)
-	add(Vector3.new(9, 9, 9), at(0, 10, 0), green, "Ball")
+	add(Vector3.new(9, 9, 9), at(0, 10, 0), green, "Ball", LEAVES)
 	local lighter = green:Lerp(WHITE, 0.12)
-	add(Vector3.new(6.5, 6.5, 6.5), at(1.6, 14, 0.8), lighter, "Ball")
-	add(Vector3.new(5.5, 5.5, 5.5), at(-2.8, 12, -1), green:Lerp(DARK, 0.08), "Ball")
+	add(Vector3.new(6.5, 6.5, 6.5), at(1.6, 14, 0.8), lighter, "Ball", LEAVES)
+	add(Vector3.new(5.5, 5.5, 5.5), at(-2.8, 12, -1), green:Lerp(DARK, 0.08), "Ball", LEAVES)
 end
 
 -- Three tiers of branches. The top half of each is a second colour, for snow.
-local function pine(add: Add, green: Color3, top: Color3)
+local function pine(add: Add, green: Color3, top: Color3, topMaterial: Enum.Material)
 	pole(add, 4, 1.6, 0, 0, WOOD)
 	for tier = 0, 2 do
 		local width = 9.5 - tier * 2.4
 		local y = 4 + tier * 3.6
-		add(Vector3.new(1.8, width, width), at(0, y, 0) * UPRIGHT, green, "Cylinder")
+		add(Vector3.new(1.8, width, width), at(0, y, 0) * UPRIGHT, green, "Cylinder", LEAVES)
 		add(
 			Vector3.new(1.6, width * 0.7, width * 0.7),
 			at(0, y + 1.7, 0) * UPRIGHT,
 			top,
-			"Cylinder"
+			"Cylinder",
+			topMaterial
 		)
 	end
-	add(Vector3.new(2.4, 2.4, 2.4), at(0, 14, 0), top, "Ball")
+	add(Vector3.new(2.4, 2.4, 2.4), at(0, 14, 0), top, "Ball", topMaterial)
 end
 
 function Props.PineTree(add, look)
 	local green = look.color or rgb(70, 130, 85)
-	pine(add, green, green:Lerp(WHITE, 0.1))
+	pine(add, green, green:Lerp(WHITE, 0.1), LEAVES)
 end
 
 function Props.SnowPine(add, look)
-	pine(add, look.color or rgb(70, 125, 110), SNOW)
+	pine(add, look.color or rgb(70, 125, 110), SNOW, Enum.Material.Snow)
+end
+
+-- Only a few parts each, for filling the land far from the road.
+function Props.FarTree(add, look)
+	local green = look.color or rgb(92, 160, 80)
+	pole(add, 8, 2, 0, 0, WOOD)
+	add(Vector3.new(13, 13, 13), at(0, 11, 0), green, "Ball", LEAVES)
+end
+
+function Props.FarPine(add, look)
+	local green = look.color or rgb(70, 125, 90)
+	pole(add, 5, 2, 0, 0, WOOD)
+	for tier = 0, 2 do
+		local width = 13 - tier * 3.8
+		add(
+			Vector3.new(4.6, width, width),
+			at(0, 6 + tier * 4.2, 0) * UPRIGHT,
+			green:Lerp(WHITE, tier * 0.14),
+			"Cylinder",
+			LEAVES
+		)
+	end
+end
+
+function Props.FarHouse(add, look)
+	local wall = look.color or WHITE
+	local roof = wall:Lerp(DARK, 0.5)
+	local height = look.random:NextNumber(12, 20)
+	add(Vector3.new(24, height, 18), at(0, height / 2, 0), wall)
+	add(Vector3.new(25, 8, 10), at(0, height + 4, -5), roof, "Wedge")
+	add(Vector3.new(25, 8, 10), at(0, height + 4, 5) * CFrame.Angles(0, math.pi, 0), roof, "Wedge")
+	for _, x in { -6, 6 } do
+		window(add, look, Vector3.new(4.4, 4.4, 0.5), at(x, height * 0.6, -9))
+	end
 end
 
 function Props.Bench(add)
@@ -193,12 +229,6 @@ function Props.TownHouse(add, look)
 	add(Vector3.new(7, 2.4, 1.6), at(5.4, 1.2, -9), rgb(95, 160, 85))
 end
 
-function Props.Hill(add, look)
-	local green = look.color or rgb(120, 180, 90)
-	add(Vector3.new(100, 100, 100), at(0, -26, 0), green, "Ball")
-	add(Vector3.new(70, 70, 70), at(44, -22, 10), green:Lerp(WHITE, 0.06), "Ball")
-end
-
 function Props.Cloud(add)
 	for index, x in { -9, 0, 9 } do
 		local size = if index == 2 then 20 else 14
@@ -244,6 +274,13 @@ function Props.Skyscraper(add, look)
 	for y = 14, height - 5, 9 do
 		window(add, look, Vector3.new(30.4, 3.6, 26.4), at(0, y, 0))
 	end
+	-- Pillars split each floor into separate windows.
+	for x = -10, 10, 5 do
+		add(Vector3.new(1.7, height - 9, 27), at(x, 9 + (height - 9) / 2, 0), wall)
+	end
+	for z = -8, 8, 5.3 do
+		add(Vector3.new(31, height - 9, 1.7), at(0, 9 + (height - 9) / 2, z), wall)
+	end
 	-- A lit shop front, with a shade over it
 	glow(add, look, Vector3.new(24, 4.5, 0.6), at(0, 3.6, -14), GLASS)
 	add(
@@ -276,8 +313,20 @@ end
 
 function Props.Rock(add, look)
 	local color = look.color or rgb(190, 130, 95)
-	add(Vector3.new(7, 5, 6), at(0, 1.6, 0) * CFrame.Angles(0.3, 0.4, 0.2), color)
-	add(Vector3.new(4, 3.4, 4), at(4, 1, 1) * CFrame.Angles(0.2, 1, 0.4), color:Lerp(DARK, 0.12))
+	add(
+		Vector3.new(7, 5, 6),
+		at(0, 1.6, 0) * CFrame.Angles(0.3, 0.4, 0.2),
+		color,
+		nil,
+		Enum.Material.Slate
+	)
+	add(
+		Vector3.new(4, 3.4, 4),
+		at(4, 1, 1) * CFrame.Angles(0.2, 1, 0.4),
+		color:Lerp(DARK, 0.12),
+		nil,
+		Enum.Material.Slate
+	)
 end
 
 function Props.DryBush(add)
@@ -314,7 +363,8 @@ function Props.Mesa(add, look)
 			Vector3.new(16, width, width * 0.8),
 			at(0, 8 + layer * 16, 0) * UPRIGHT,
 			shade,
-			"Cylinder"
+			"Cylinder",
+			Enum.Material.Sandstone
 		)
 	end
 end
@@ -577,6 +627,55 @@ export type Mover = { parts: { BasePart }, offsets: { CFrame }, base: CFrame, mo
 
 export type Tall = { position: Vector3, radius: number, height: number, parts: { BasePart } }
 
+-- A pool of light painted on the ground under a lamp. Every lamp has one, however far away, so the
+-- whole street looks lit. The few real lights only add to it close by (see Mood.luau).
+-- Ten faint circles on one flat panel make a soft glow that costs a phone next to nothing.
+local POOL_RINGS = 10
+local POOL_SIZE = 46
+local poolTemplate: Part? = nil
+
+local function getPoolTemplate(): Part
+	if poolTemplate then
+		return poolTemplate
+	end
+	local part = Instance.new("Part")
+	part.Name = "LightPool"
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanTouch = false
+	part.CanQuery = false
+	part.CastShadow = false
+	part.Transparency = 1
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Top
+	gui.LightInfluence = 0
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
+	gui.CanvasSize = Vector2.new(128, 128)
+	for ring = 1, POOL_RINGS do
+		local circle = Instance.new("Frame")
+		circle.AnchorPoint = Vector2.new(0.5, 0.5)
+		circle.Position = UDim2.fromScale(0.5, 0.5)
+		circle.Size = UDim2.fromScale(ring / POOL_RINGS, ring / POOL_RINGS)
+		circle.BorderSizePixel = 0
+		circle.BackgroundColor3 = rgb(255, 190, 110)
+		circle.BackgroundTransparency = 0.955
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0.5, 0)
+		corner.Parent = circle
+		circle.Parent = gui
+	end
+	gui.Parent = part
+	poolTemplate = part
+	return part
+end
+
+local function addPool(lamp: Vector3, scale: number, parent: Instance)
+	local part = getPoolTemplate():Clone()
+	part.Size = Vector3.new(POOL_SIZE * scale, 0.05, POOL_SIZE * scale)
+	part.CFrame = at(lamp.X, 0.42, lamp.Z)
+	part.Parent = parent
+end
+
 local LAMP_HEIGHTS: { [string]: CFrame } = { Lamp = at(0, 14, -4.4), Lantern = at(0, 5.6, -2.4) }
 
 local FADE_HEIGHT = 6 -- anything taller than this could hide your bulldozer
@@ -619,7 +718,11 @@ function PropBuilder.build(
 		end,
 	}
 	if LAMP_HEIGHTS[name] then
-		table.insert(lamps, (cframe * LAMP_HEIGHTS[name]).Position)
+		local lamp = cframe * LAMP_HEIGHTS[name]
+		table.insert(lamps, lamp.Position)
+		if options.isDark then
+			addPool(lamp.Position, if name == "Lamp" then 1 else 0.6, parent)
+		end
 	end
 	local prop = Props[name] or error(`There is no prop called {name}`)
 	local parts: { BasePart } = {}
@@ -644,7 +747,8 @@ function PropBuilder.build(
 		part.CanQuery = false
 		part.CastShadow = size.Y > 6 and size.Y < 60 -- small and huge shadows cost more than they add
 		part.Material = material or Enum.Material.SmoothPlastic
-		part.Color = color
+		-- The leafy texture darkens its colour, so start a little lighter.
+		part.Color = if material == LEAVES then color:Lerp(WHITE, 0.14) else color
 		part.Size = size * look.scale
 		part.CFrame = cframe * (offset - offset.Position + offset.Position * look.scale)
 		part.Parent = parent

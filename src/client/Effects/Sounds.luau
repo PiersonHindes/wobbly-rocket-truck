@@ -34,6 +34,7 @@ local SOUNDS: { [string]: Sound } = {
 	BoostReady = { ids = { 9126073001 }, volume = 0.3, pitch = 1.4 },
 	Mistake = { ids = { 9113085438 }, volume = 0.5, pitch = 0.7 },
 	Collapse = { ids = { 9120957463, 9120479801 }, volume = 0.9, vary = 0.1, gap = 0.25 },
+	Demolish = { ids = { 9114224354 }, volume = 0.75, pitch = 0.72, vary = 0.08, gap = 0.2 },
 	Beep = { ids = { 9118777437 }, volume = 0.5 },
 	Go = { ids = { 9114822511 }, volume = 0.6, pitch = 1.15 },
 	Warning = { ids = { 9118777437 }, volume = 0.45, pitch = 1.5 },
@@ -50,7 +51,7 @@ local SOUNDS: { [string]: Sound } = {
 }
 
 local SCREEN_PLAYERS = 8 -- sounds that come from nowhere, like buttons
-local WORLD_PLAYERS = 10 -- sounds that come from a place
+local WORLD_PLAYERS = 14 -- sounds that come from a place
 -- Full volume up to the first distance, silent at the last. The camera sits 76 studs away.
 local HEARING = { [0] = 1, [90] = 1, [180] = 0.5, [380] = 0 }
 

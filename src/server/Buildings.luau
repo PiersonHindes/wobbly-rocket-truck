@@ -38,7 +38,6 @@ type BlockInfo = {
 local settings = Config.Smashing
 local blockInfo: { [BasePart]: BlockInfo } = {}
 local isScoring = false
-local STEEL = Color3.fromRGB(150, 160, 175)
 -- Goes up at every reset, so a collapse left over from the last round knows to stop.
 local resetCount = 0
 
@@ -67,6 +66,7 @@ local breakBlock: (block: BasePart, player: Player?) -> ()
 local function collapse(building: Building, player: Player?)
 	local startedIn = resetCount
 	building.isCollapsing = true
+	building.model:SetAttribute("By", if player then player.UserId else nil)
 	building.model:SetAttribute("Collapsing", true) -- every device shows dust and plays a crash
 	if building.isProtected and player and isScoring then
 		table.insert(mistakes, player)
@@ -179,7 +179,8 @@ local function makeBlock(
 	layer: BuildingKinds.Layer,
 	row: number,
 	cframe: CFrame,
-	color: Color3
+	color: Color3,
+	material: Enum.Material
 ): BasePart
 	local block: BasePart
 	if layer.Shape == "Gable" then
@@ -191,7 +192,7 @@ local function makeBlock(
 	end
 	block.Anchored = true
 	block.CanTouch = false
-	block.Material = layer.Material or Enum.Material.SmoothPlastic
+	block.Material = material
 	block.Color = color
 	if layer.Shape == "Tank" then
 		(block :: Part).Shape = Enum.PartType.Cylinder
@@ -205,23 +206,8 @@ local function makeBlock(
 	return block
 end
 
--- Tough walls look like brick, and super tough ones like steel.
-local function toughen(block: BasePart, strength: number)
-	if strength >= 3 then
-		block.Material = Enum.Material.DiamondPlate
-		block.Color = block.Color:Lerp(STEEL, 0.55)
-	elseif strength == 2 then
-		block.Material = Enum.Material.Brick
-		block.Color = block.Color:Lerp(Color3.new(0, 0, 0), 0.18)
-	end
-end
-
-local function build(
-	base: CFrame,
-	kind: BuildingKinds.Kind,
-	pick: number,
-	strength: number
-): Building
+local function build(base: CFrame, kind: BuildingKinds.Kind, pick: number): Building
+	local strength = kind.Strength
 	local model = Instance.new("Model")
 	model.Name = "Building"
 	local building: Building = {
@@ -242,6 +228,8 @@ local function build(
 		local spacing = layer.Spacing or layer.Size
 		local color = style[layer.Color]
 		local shaded = color:Lerp(Color3.new(0, 0, 0), 0.08)
+		local material = (kind.Materials and kind.Materials[layer.Color])
+			or Enum.Material.SmoothPlastic
 		local placed: { Placed } = {}
 		for column = 1, layer.Columns do
 			for row = 1, layer.Rows do
@@ -253,7 +241,8 @@ local function build(
 				end
 				local isDark = layer.Checked and (layerIndex + column + row) % 2 == 1
 				local cframe = base * CFrame.new(x, height + layer.Size.Y / 2, z)
-				local block = makeBlock(layer, row, cframe, if isDark then shaded else color)
+				local block =
+					makeBlock(layer, row, cframe, if isDark then shaded else color, material)
 				local supports = findSupports(below, x, z, layer.Size)
 
 				blockInfo[block] = {
@@ -265,9 +254,6 @@ local function build(
 					lastHits = {},
 				}
 				block:SetAttribute("Strength", if strength > 1 then strength else nil)
-				if not kind.IsProtected then
-					toughen(block, strength)
-				end
 				for _, support in supports do
 					table.insert(blockInfo[support].above, block)
 				end
@@ -334,7 +320,7 @@ function Buildings.show(from: number, to: number)
 			local kind = BuildingKinds.get(spot.Kind)
 			local pick = spot.Style or index
 			local base = Road.getCFrame(map, spot.At, spot.Side)
-			local created = build(base, kind, pick, spot.Strength or 1)
+			local created = build(base, kind, pick)
 			created.model:SetAttribute("Kind", spot.Kind)
 			created.model:SetAttribute("Style", pick)
 			created.model.Parent = folder

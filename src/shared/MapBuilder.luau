@@ -2,6 +2,7 @@
 -- Makes a new map every round: it joins road pieces from a theme into one long road, then puts
 -- buildings on it at random. The same seed and number of players always give the same map, so the server and every
 -- device can each build it from one short name and agree on all of it.
+local BuildingKinds = require(script.Parent.BuildingKinds)
 local Config = require(script.Parent.Config)
 local Types = require(script.Parent.Maps.Types)
 
@@ -20,12 +21,12 @@ local MOST_SIDE = 10 -- how far a building can stand from the middle of the road
 local LEAST_SIDE_CHANGE = 5 -- so buildings never line up in a row
 local PAIR_SIDE = 15 -- how far from the middle each of a pair stands
 local EASY_BUILDINGS = 3 -- the first few always break in one hit
+local HARD = 3 -- hits per block that count as hard
 
 -- Puppy Hotels stand on one half of the road, and the other half is always free. That leaves room
 -- for the truck, which steers round them (see TruckPath.luau), and for players.
 local FIRST_HOTEL = 520
 local HOTEL_SIDE_MIN, HOTEL_SIDE_MAX = 10, 13
-local HOTEL_STRENGTH = 14 -- hits per block, so it takes real effort to knock one over
 local HOTEL_ROOM = 80 -- clear road before and after one
 
 local difficulty = Config.Difficulty
@@ -84,24 +85,45 @@ local function buildRoad(theme: Theme, random: Random, stretch: number): { Types
 	return road
 end
 
-local function pickStrength(
+-- A kind of building for the next spot. How tough it is comes from the kind, so players can tell by
+-- looking. The first few are easy, and two hard ones never come in a row.
+local function pickKind(
 	theme: Theme,
 	random: Random,
 	count: number,
-	last: number,
+	last: string,
 	extra: number
-): number
-	local superTough = theme.SuperToughShare + extra * difficulty.SuperTough
-	local tough = theme.ToughShare + extra * difficulty.Tough
-	local roll = random:NextNumber()
-	if count < EASY_BUILDINGS then
-		return 1
-	elseif roll < superTough then
-		return if last == 3 then 1 else 3 -- never two super tough ones in a row
-	elseif roll < superTough + tough then
-		return if last == 3 then 1 else 2
+): string
+	local lastStrength = if last == "" then 1 else BuildingKinds.get(last).Strength
+	local function isAllowed(name: string): boolean
+		local strength = BuildingKinds.get(name).Strength
+		if count < EASY_BUILDINGS then
+			return strength == 1
+		end
+		return strength < HARD or lastStrength < HARD
 	end
-	return 1
+	-- More friends, more tough buildings.
+	local wantsTough = random:NextNumber() < extra * difficulty.Tough
+	local fallback = ""
+	for try = 1, 12 do
+		local name = theme.Kinds[random:NextInteger(1, #theme.Kinds)]
+		if isAllowed(name) then
+			fallback = name
+			local isTough = BuildingKinds.get(name).Strength > 1
+			-- Try for something different, but not for ever.
+			if try > 6 or ((not wantsTough or isTough) and name ~= last) then
+				return name
+			end
+		end
+	end
+	if fallback == "" then
+		for _, name in theme.Kinds do
+			if isAllowed(name) then
+				return name
+			end
+		end
+	end
+	return if fallback ~= "" then fallback else theme.Kinds[1]
 end
 
 -- Extra is how many players there are after the first.
@@ -112,7 +134,7 @@ local function placeBuildings(
 	extra: number
 ): { Types.BuildingSpot }
 	local spots: { Types.BuildingSpot } = {}
-	local at, side, strength = FIRST_BUILDING, 0, 1
+	local at, side = FIRST_BUILDING, 0
 	local lastKind = ""
 	local closer = 1 - extra * difficulty.CloserBuildings
 	local nextHotel = FIRST_HOTEL + random:NextInteger(0, 250)
@@ -124,25 +146,17 @@ local function placeBuildings(
 				Kind = "PuppyHotel",
 				At = at,
 				Side = if isLeft then -hotelSide else hotelSide,
-				Strength = HOTEL_STRENGTH,
 			})
 			nextHotel = at + random:NextInteger(theme.HotelGap.Min, theme.HotelGap.Max)
 			at += HOTEL_ROOM
 			continue
 		end
-		local kind = theme.Kinds[random:NextInteger(1, #theme.Kinds)]
-		if kind == lastKind then
-			kind = theme.Kinds[random:NextInteger(1, #theme.Kinds)] -- a second go, for variety
-		end
+		local kind = pickKind(theme, random, #spots, lastKind, extra)
 		local nextSide = random:NextInteger(-MOST_SIDE, MOST_SIDE)
 		while math.abs(nextSide - side) < LEAST_SIDE_CHANGE do
 			nextSide = random:NextInteger(-MOST_SIDE, MOST_SIDE)
 		end
 		side = nextSide
-		strength = pickStrength(theme, random, #spots, strength, extra)
-		if theme.NeverTough and table.find(theme.NeverTough, kind) then
-			strength = 1
-		end
 		lastKind = kind
 		-- With friends, some stretches have a building on each side. One player can't clear both in
 		-- a single pass.
@@ -153,7 +167,6 @@ local function placeBuildings(
 				Kind = kind,
 				At = at,
 				Side = spotSide,
-				Strength = strength,
 				Style = random:NextInteger(1, 1000),
 			})
 		end

@@ -31,11 +31,13 @@ local theme: Types.Theme = {
 	Length = NumberRange.new(2450, 3050),
 	Kinds = { "Diner", "PetrolStation", "WaterTower", "Motel" },
 	Gap = NumberRange.new(90, 130),
-	ToughShare = 0.24,
-	SuperToughShare = 0.12,
 	HotelGap = NumberRange.new(1050, 1400),
 	GroundColor = rgb(226, 188, 126),
 	GroundMaterial = Enum.Material.Sand,
+	Backdrop = {
+		Shape = "Mesas",
+		Colors = { rgb(205, 120, 80), rgb(220, 142, 92), rgb(190, 108, 76) },
+	},
 	Scenery = {
 		{
 			Prop = "DesertSide",
@@ -74,6 +76,22 @@ local theme: Types.Theme = {
 			Spread = 45,
 			Scale = NumberRange.new(0.8, 1.5),
 			Colors = { rgb(205, 120, 80), rgb(220, 140, 90) },
+		},
+		{
+			Prop = "Rock",
+			Every = 34,
+			Out = 125,
+			Spread = 170,
+			Offset = 8,
+			Scale = NumberRange.new(1.5, 4),
+		},
+		{
+			Prop = "Cactus",
+			Every = 30,
+			Out = 130,
+			Spread = 160,
+			Offset = 20,
+			Scale = NumberRange.new(1.4, 2.6),
 		},
 	},
 	Lighting = {

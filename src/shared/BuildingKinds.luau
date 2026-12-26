@@ -14,7 +14,6 @@ export type Layer = {
 	Mixed: { string }?, -- or take turns with these colours, block by block
 	Shape: ("Block" | "Tank" | "Gable")?, -- Gable is two sloping rows that meet in the middle
 	Checked: boolean?, -- every other block is slightly darker
-	Material: Enum.Material?,
 }
 
 -- A detail is added to one block. Offset is from the block's middle, and the side players
@@ -30,6 +29,8 @@ export type AddDetail = (
 export type Blocks = { { { BasePart } } } -- blocks[layer][column][row]
 
 export type Kind = {
+	Strength: number, -- hits per block: 1 is flimsy, 2 is solid and 3 is hard work
+	Materials: { [string]: Enum.Material }?, -- for each colour of the style; plain if left out
 	Layers: { Layer },
 	Styles: { Style },
 	Words: { string }?, -- for signs; buildings take turns with them
@@ -96,6 +97,8 @@ end
 local Kinds: { [string]: Kind } = {}
 
 Kinds.ToyHouse = {
+	Strength = 1,
+	Materials = { Roof = Enum.Material.Slate },
 	SideWindows = true,
 	HasFlowers = true,
 	Layers = {
@@ -133,6 +136,8 @@ Kinds.ToyHouse = {
 }
 
 Kinds.Cottage = {
+	Strength = 1,
+	Materials = { Wall = Enum.Material.Plaster, Roof = Enum.Material.WoodPlanks },
 	SideWindows = true,
 	HasFlowers = true,
 	Layers = {
@@ -158,6 +163,8 @@ Kinds.Cottage = {
 }
 
 Kinds.Barn = {
+	Strength = 1,
+	Materials = { Wall = Enum.Material.WoodPlanks, Roof = Enum.Material.Slate },
 	Layers = {
 		{ Columns = 4, Rows = 2, Size = Vector3.new(6, 9.5, 7), Color = "Wall", Checked = true },
 		{ Columns = 4, Rows = 2, Size = Vector3.new(6.2, 6.5, 8), Color = "Roof", Shape = "Gable" },
@@ -185,6 +192,8 @@ Kinds.Barn = {
 }
 
 Kinds.Windmill = {
+	Strength = 2,
+	Materials = { Wall = Enum.Material.Cobblestone, Roof = Enum.Material.WoodPlanks },
 	Layers = {
 		{ Columns = 2, Rows = 2, Size = Vector3.new(7, 8.5, 7), Color = "Wall" },
 		{ Columns = 2, Rows = 2, Size = Vector3.new(6, 7, 6), Color = "Wall" },
@@ -245,6 +254,8 @@ end
 
 -- The same walls as a toy house, with a tall pointed roof, so it takes the same work to smash.
 Kinds.ToyGable = {
+	Strength = 1,
+	Materials = { Upper = Enum.Material.WoodPlanks, Roof = Enum.Material.Slate },
 	SideWindows = true,
 	HasFlowers = true,
 	Layers = {
@@ -291,6 +302,8 @@ Kinds.ToyGable = {
 }
 
 Kinds.Shop = {
+	Strength = 1,
+	Materials = { Wall = Enum.Material.Plaster },
 	PlainWindows = true,
 	Layers = cityLayers(4, 2, 2),
 	Styles = {
@@ -310,6 +323,12 @@ Kinds.Shop = {
 }
 
 Kinds.Apartment = {
+	Strength = 3,
+	Materials = {
+		Wall = Enum.Material.Brick,
+		Trim = Enum.Material.Concrete,
+		Roof = Enum.Material.Concrete,
+	},
 	PlainWindows = true,
 	Layers = cityLayers(4, 2, 4),
 	Styles = {
@@ -329,13 +348,19 @@ Kinds.Apartment = {
 }
 
 Kinds.Office = {
+	Strength = 2,
+	Materials = {
+		Wall = Enum.Material.Concrete,
+		Trim = Enum.Material.Granite,
+		Roof = Enum.Material.Concrete,
+	},
 	PlainWindows = true,
 	Layers = cityLayers(4, 3, 5),
 	Styles = {
 		{ Wall = rgb(120, 150, 195), Trim = rgb(225, 228, 235), Roof = rgb(70, 85, 115) },
 		{ Wall = rgb(150, 130, 190), Trim = rgb(230, 225, 240), Roof = rgb(85, 70, 120) },
 	},
-	CollapseAt = 0.7,
+	CollapseAt = 0.5,
 	Decorate = function(blocks, style, add)
 		decorateCity(blocks, rgb(190, 230, 250), add)
 		local top = blocks[#blocks][2][1]
@@ -344,15 +369,21 @@ Kinds.Office = {
 	end,
 }
 
--- Needs two passes, or two bulldozers at once.
+-- Needs a pass right through the middle, two passes, or two bulldozers at once.
 Kinds.Tower = {
+	Strength = 2,
+	Materials = {
+		Wall = Enum.Material.Metal,
+		Trim = Enum.Material.Granite,
+		Roof = Enum.Material.Metal,
+	},
 	PlainWindows = true,
 	Layers = cityLayers(5, 3, 6),
 	Styles = {
 		{ Wall = rgb(80, 170, 175), Trim = rgb(70, 80, 100), Roof = rgb(50, 95, 105) },
 		{ Wall = rgb(235, 150, 90), Trim = rgb(90, 75, 80), Roof = rgb(130, 75, 55) },
 	},
-	CollapseAt = 0.8,
+	CollapseAt = 0.58,
 	Decorate = function(blocks, style, add)
 		decorateCity(blocks, rgb(200, 240, 245), add)
 		local top = blocks[#blocks][1][1]
@@ -363,6 +394,8 @@ Kinds.Tower = {
 local CHROME = rgb(205, 212, 220)
 
 Kinds.Diner = {
+	Strength = 1,
+	Materials = { Wall = Enum.Material.Metal },
 	PlainWindows = true,
 	Layers = {
 		{ Columns = 5, Rows = 2, Size = WALL, Color = "Wall" },
@@ -384,6 +417,8 @@ Kinds.Diner = {
 }
 
 Kinds.Motel = {
+	Strength = 2,
+	Materials = { Wall = Enum.Material.Plaster, Roof = Enum.Material.Concrete },
 	SideWindows = true,
 	Layers = {
 		{ Columns = 5, Rows = 2, Size = WALL, Color = "Wall", Checked = true },
@@ -415,6 +450,12 @@ Kinds.Motel = {
 }
 
 Kinds.WaterTower = {
+	Strength = 1,
+	Materials = {
+		Leg = Enum.Material.Wood,
+		Tank = Enum.Material.WoodPlanks,
+		Top = Enum.Material.WoodPlanks,
+	},
 	CollapseAt = 0.5, -- topples once the legs on one side are gone
 	Layers = {
 		{
@@ -448,6 +489,8 @@ Kinds.WaterTower = {
 }
 
 Kinds.PetrolStation = {
+	Strength = 1,
+	Materials = { Canopy = Enum.Material.Metal },
 	CollapseAt = 0.5, -- it only stands on thin posts
 	Layers = {
 		{
@@ -485,6 +528,8 @@ Kinds.PetrolStation = {
 }
 
 Kinds.Warehouse = {
+	Strength = 1,
+	Materials = { Wall = Enum.Material.WoodPlanks, Roof = Enum.Material.Metal },
 	Layers = {
 		{ Columns = 5, Rows = 2, Size = Vector3.new(6, 10, 8), Color = "Wall", Checked = true },
 		{ Columns = 5, Rows = 2, Size = Vector3.new(6, 4, 8.8), Color = "Roof", Shape = "Gable" },
@@ -510,6 +555,13 @@ Kinds.Warehouse = {
 }
 
 Kinds.Containers = {
+	Strength = 2,
+	Materials = {
+		A = Enum.Material.Metal,
+		B = Enum.Material.Metal,
+		C = Enum.Material.Metal,
+		D = Enum.Material.Metal,
+	},
 	Layers = {
 		{
 			Columns = 2,
@@ -559,6 +611,12 @@ Kinds.Containers = {
 }
 
 Kinds.Crane = {
+	Strength = 1,
+	Materials = {
+		Frame = Enum.Material.Metal,
+		Trim = Enum.Material.DiamondPlate,
+		Cabin = Enum.Material.Metal,
+	},
 	CollapseAt = 0.5, -- topples once the legs on one side are gone
 	Layers = {
 		{
@@ -594,6 +652,7 @@ Kinds.Crane = {
 
 -- The one building nobody should touch. It looks the same on every map, so everyone learns it.
 Kinds.PuppyHotel = {
+	Strength = 14, -- takes real effort to knock over
 	SideWindows = true,
 	HasFlowers = true,
 	IsProtected = true,

@@ -37,22 +37,24 @@ Edit scripts here, not in Studio: Rojo overwrites Studio's copy. The game builds
 - Day, sunset and night light: `src/client/World/Mood.luau`. How often each comes up is `pickTime` in `src/shared/MapBuilder.luau`
 
 ## How maps are made
-Every round gets a new map. `src/shared/MapBuilder.luau` joins short road pieces from a theme into one long road, then puts buildings and Puppy Hotels on it at random. It keeps things fair: the road can't cross itself, the first buildings are easy, two super tough ones never come in a row, and a Puppy Hotel only ever blocks half the road. The truck's route (`src/shared/TruckPath.luau`) is random too, but always takes the free half.
+Every round gets a new map. `src/shared/MapBuilder.luau` joins short road pieces from a theme into one long road, then puts buildings and Puppy Hotels on it at random. It keeps things fair: the road can't cross itself, the first buildings are easy, two hard ones never come in a row, and a Puppy Hotel only ever blocks half the road. The truck's route (`src/shared/TruckPath.luau`) is random too, but always takes the free half.
 
 More players get a harder map: closer and tougher buildings, pairs side by side, and a slightly faster truck. Tune that under `Difficulty` in `Config.luau`.
 
 A map's id is its theme, a random number and the number of players, such as `BigCity#4821#3`. The same id always gives the same map, so the server only has to send that. Only the stretch near the players is built at any moment.
 
-Buildings take 1, 2 (tough, brick) or 3 (super tough, steel) hits per block. A boosted hit counts as 3, except on a Puppy Hotel.
+How tough a building is comes from its kind, so players can tell by looking: a barn is flimsy (1 hit per block), a motel is solid (2) and an apartment block is hard (3). Set it with `Strength` in `src/shared/BuildingKinds.luau`. A boosted hit counts as 3, except on a Puppy Hotel.
 
-The server only makes plain building blocks. Each device adds windows, trim and signs (`src/client/World/BuildingView.luau`) to buildings near the camera, which keeps phones and the network fast.
+The server only makes plain building blocks. Each device adds windows, trim and signs (`src/client/World/BuildingView.luau`) one building at a time, which keeps phones and the network fast. When a building falls, `src/client/Effects/Demolition.luau` makes it burst into real pieces.
+
+Hills, towers, mesas or mountains stand all round the map (`src/client/World/Backdrop.luau`), so nobody ever sees where it ends. Each theme picks one with `Backdrop`.
 
 ## Add a map theme
 1. Copy a file in `src/shared/Maps/`, such as `WindingHills.luau`, and change its `Id` and `Name`.
 2. List some road `Pieces`. Each is a few stretches with a `Length` in studs, and `Turn` is how many degrees a stretch bends. The builder flips pieces left to right by itself.
-3. Set the `Length` range (a one-minute race is about 3,200 studs times `Pace`), the `Kinds` of building, the `Gap` between them, and the share that are tough.
+3. Set the `Length` range (a one-minute race is about 3,200 studs times `Pace`), the `Kinds` of building (list one twice to see it more often, and include some with a `Strength` of 1), the `Gap` between them, and a `Backdrop`.
 4. Add the file to the list in `src/shared/Maps/init.luau`.
-5. Play it twice: doing nothing should lose, and good driving should win. If it is too hard, make `Gap` bigger, lower the tough shares, raise `HeadStart` or lower `Pace`.
+5. Play it twice: doing nothing should lose, and good driving should win. If it is too hard, make `Gap` bigger, list fewer tough `Kinds`, raise `HeadStart` or lower `Pace`.
 
 New building types go in `src/shared/BuildingKinds.luau`. New scenery goes in `src/client/World/Props.luau`.
 

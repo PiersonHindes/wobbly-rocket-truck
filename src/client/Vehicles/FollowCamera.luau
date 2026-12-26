@@ -132,7 +132,7 @@ function FollowCamera.start(getChassis: () -> BasePart?, isBoosting: () -> boole
 			camera.Focus = chassis.CFrame
 			local goalKick = if isBoosting() then Config.Boost.ViewKick else 0
 			kick += (goalKick - kick) * (1 - math.exp(-6 * deltaTime))
-			camera.FieldOfView = NORMAL_VIEW + kick
+			camera.FieldOfView = NORMAL_VIEW + kick + Particles.getPunch(deltaTime)
 			fadeBlockers(camera, chassis.Position)
 			if os.clock() - lastFade > FADE_SECONDS then
 				lastFade = os.clock()

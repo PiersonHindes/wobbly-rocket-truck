@@ -10,11 +10,11 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local BuildingKinds = require(Shared:WaitForChild("BuildingKinds"))
 local Maps = require(Shared:WaitForChild("Maps"))
 
-local DETAIL_DISTANCE = 520 -- studs from the camera
+local DETAIL_DISTANCE = 1200 -- studs from the camera: every building that is standing
 local LIT_SHARE = 0.68 -- share of windows with the light on at night
 local LIT =
-	{ Color3.fromRGB(255, 214, 130), Color3.fromRGB(255, 190, 105), Color3.fromRGB(255, 232, 175) }
-local SOFT_LIT = Color3.fromRGB(196, 168, 130)
+	{ Color3.fromRGB(238, 170, 84), Color3.fromRGB(230, 146, 66), Color3.fromRGB(242, 192, 116) }
+local SOFT_LIT = Color3.fromRGB(186, 132, 76)
 local UNLIT = Color3.fromRGB(52, 62, 96)
 local WHITE = Color3.fromRGB(255, 250, 238)
 local BLACK = Color3.new(0, 0, 0)

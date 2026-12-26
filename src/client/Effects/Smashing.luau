@@ -8,6 +8,7 @@ local Workspace = game:GetService("Workspace")
 
 local Attributes = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Attributes"))
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Demolition = require(script.Parent:WaitForChild("Demolition"))
 local Combo = require(script.Parent.Parent:WaitForChild("Screen"):WaitForChild("Combo"))
 local Particles = require(script.Parent:WaitForChild("Particles"))
 local Items = require(ReplicatedStorage.Shared:WaitForChild("Items"))
@@ -42,6 +43,9 @@ local HOTEL_CORNERS = {
 -- Blocks this device has already broken, waiting for the server to agree.
 local guessed: { [BasePart]: boolean } = {}
 
+-- Blocks that already flew off with a falling building, before the server got round to them.
+local flown: { [BasePart]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+
 -- Tough blocks: how much damage this device has done, and when it last hit each one.
 type Hits = { damage: number, at: number }
 local tough: { [BasePart]: Hits } = {}
@@ -67,7 +71,11 @@ local function getPush(player: Player?): Vector3
 	if player then
 		for _, bulldozer in (Workspace:FindFirstChild("Bulldozers") :: Instance):GetChildren() do
 			if bulldozer:IsA("Model") and bulldozer:GetAttribute("OwnerId") == player.UserId then
-				return bulldozer:GetPivot().LookVector * LEAST_PUSH
+				local root = bulldozer.PrimaryPart or bulldozer:FindFirstChild("Chassis")
+				local speed = if root and root:IsA("BasePart")
+					then (root.AssemblyLinearVelocity * FLAT).Magnitude
+					else 0
+				return bulldozer:GetPivot().LookVector * math.max(LEAST_PUSH, speed)
 			end
 		end
 	end
@@ -82,6 +90,21 @@ local function shakeNear(position: Vector3, amount: number)
 	if camera and (camera.Focus.Position - position).Magnitude < SHAKE_RANGE then
 		Particles.shake(amount)
 	end
+end
+
+-- Adds one of your own blocks to the combo. Returns how much higher it should sound.
+local function countBlock(block: BasePart, player: Player?): number
+	local model = block.Parent
+	if player == Players.LocalPlayer and model and not model:GetAttribute("IsProtected") then
+		return math.min(HIGHEST_RAISE, Combo.add() * 0.008)
+	end
+	return 0
+end
+
+-- Whoever broke a block of this building most recently, or nil for the truck.
+local function getSmasher(building: Model): Player?
+	local by = building:GetAttribute("By")
+	return if type(by) == "number" then Players:GetPlayerByUserId(by) else nil
 end
 
 -- Rubble, dust and noise for one block, in the style of whoever broke it.
@@ -99,12 +122,7 @@ local function showBreak(block: BasePart, push: Vector3, player: Player?)
 	else
 		Rubble.burst(block, push)
 	end
-	local raise = 0
-	local model = block.Parent
-	if player == Players.LocalPlayer and model and not model:GetAttribute("IsProtected") then
-		raise = math.min(HIGHEST_RAISE, Combo.add() * 0.008)
-	end
-	Sounds.playAt("Smash", block.Position, raise)
+	Sounds.playAt("Smash", block.Position, countBlock(block, player))
 end
 
 local function watchBuilding(building: Instance)
@@ -114,6 +132,16 @@ local function watchBuilding(building: Instance)
 	building:GetAttributeChangedSignal("Collapsing"):Connect(function()
 		hotels[building] = nil
 		local position = building:GetBoundingBox().Position
+		local push = getPush(getSmasher(building))
+		local isShown = Demolition.bringDown(building, push, function(block)
+			flown[block] = true
+			buckling[block] = nil
+			SmashZone.setBlockVisible(block, false)
+		end)
+		if isShown then
+			RubblePiles.add(building)
+			return
+		end
 		Particles.collapse(position * FLAT + Vector3.new(0, 4, 0))
 		Sounds.playAt("Collapse", position)
 		shakeNear(position, COLLAPSE_SHAKE)
@@ -141,7 +169,11 @@ local function watchBlock(block: Instance)
 		if isBroken(block) and not guessed[block] then
 			local by = block:GetAttribute("By")
 			local player = if type(by) == "number" then Players:GetPlayerByUserId(by) else nil
-			showBreak(block, getPush(player), player)
+			if flown[block] then
+				countBlock(block, player)
+			else
+				showBreak(block, getPush(player), player)
+			end
 		end
 		guessed[block] = nil
 	end)
@@ -155,6 +187,9 @@ local function guessBroken(block: BasePart, push: Vector3)
 	task.delay(settings.GuessSeconds, function()
 		if guessed[block] then
 			guessed[block] = nil
+			if flown[block] then
+				return
+			end
 			SmashZone.setBlockVisible(block, true)
 		end
 	end)
@@ -277,7 +312,7 @@ function Smashing.step(
 	local broken = 0
 	local limit = getHotelLimit(pivot, topSpeed)
 	for _, block in SmashZone.getBlocks(pivot, settings.DriverReach, ahead) do
-		if isBroken(block) or guessed[block] then
+		if isBroken(block) or guessed[block] or flown[block] then
 			continue
 		end
 		local model = block.Parent

@@ -8,6 +8,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local BuildingKinds = require(Shared:WaitForChild("BuildingKinds"))
 local Maps = require(Shared:WaitForChild("Maps"))
+local Backdrop = require(script.Parent:WaitForChild("Backdrop"))
 local Mood = require(script.Parent:WaitForChild("Mood"))
 local Props = require(script.Parent:WaitForChild("Props"))
 local Road = require(Shared:WaitForChild("Road"))
@@ -22,7 +23,17 @@ local TILE = 4 -- squares on the finish line
 local CHUNK = 120 -- studs of road built at a time
 local SIDE_STREET_GAP = 22 -- other scenery leaves this much room beside a side street
 local MOVING_DISTANCE = 420 -- moving scenery further away than this keeps still
-local SEE_BEHIND, SEE_AHEAD = 200, 740
+local SEE_BEHIND, SEE_AHEAD = 260, 1000
+local BUILD_SECONDS = 0.0025 -- time spent on new scenery each frame, so nothing ever stutters
+local HURRY_SECONDS = 0.02 -- and when something close by is still missing
+local HURRY_DISTANCE = 450
+
+local HILL_CORNERS = {
+	Vector3.new(11, 0, 11),
+	Vector3.new(11, 0, -11),
+	Vector3.new(-11, 0, 11),
+	Vector3.new(-11, 0, -11),
+}
 
 type Chunk = {
 	folder: Folder,
@@ -35,6 +46,10 @@ local folder: Folder? = nil
 local shownMap: Maps.Map? = nil
 local chunks: { [number]: Chunk } = {}
 local snowCloud: Part? = nil
+-- The chunk being built, a little each frame.
+local builder: thread? = nil
+local isUrgent = false
+local buildUntil = 0 -- when to stop for this frame
 local tallProps: { Props.Tall } = {}
 local lamps: { Vector3 } = {}
 
@@ -236,6 +251,16 @@ local function placeProp(
 	end
 	-- Turn to face the road.
 	local facing = spot * CFrame.Angles(0, side * math.pi / 2, 0)
+	if not rule.Length then
+		-- On a slope, sit as low as the lowest corner, so nothing hangs in the air.
+		local ground = Backdrop.getHeight(spot.Position)
+		if ground > 0 then
+			for _, corner in HILL_CORNERS do
+				ground = math.min(ground, Backdrop.getHeight(spot * corner))
+			end
+		end
+		facing += Vector3.new(0, ground, 0)
+	end
 	local prop = Props.build(rule.Prop, facing, {
 		scale = if rule.Scale then random:NextNumber(rule.Scale.Min, rule.Scale.Max) else 1,
 		color = if rule.Colors then rule.Colors[random:NextInteger(1, #rule.Colors)] else nil,
@@ -246,6 +271,13 @@ local function placeProp(
 	}, parent, chunk.lamps, chunk.movers)
 	if prop and not rule.Length then
 		table.insert(chunk.tall, prop)
+	end
+end
+
+-- Waits for the next frame if this one has had enough scenery.
+local function rest()
+	if os.clock() > buildUntil then
+		coroutine.yield()
 	end
 end
 
@@ -260,6 +292,7 @@ local function placeScenery(map: Maps.Map, parent: Instance, chunk: Chunk, from:
 			for _, side in { -1, 1 } do
 				if isOnSide(rule, index, side) then
 					placeProp(map, parent, chunk, rule, random, distance, side)
+					rest()
 				end
 			end
 		end
@@ -363,7 +396,7 @@ local function buildChunk(map: Maps.Map, parent: Instance, index: number)
 	chunks[index] = chunk
 end
 
--- Builds at most one missing chunk, nearest first, and drops any that are far away.
+-- Works on one missing chunk at a time, nearest first, and drops any that are far away.
 local function updateChunks(map: Maps.Map, parent: Instance, at: number)
 	local last = math.ceil((Road.getLength(map) + ROAD_AFTER) / CHUNK) - 1
 	local low = math.max(-1, (at - SEE_BEHIND) // CHUNK)
@@ -376,6 +409,12 @@ local function updateChunks(map: Maps.Map, parent: Instance, at: number)
 			hasChanged = true
 		end
 	end
+	if hasChanged then
+		listTallProps()
+	end
+	if builder then
+		return
+	end
 	local best: number? = nil
 	for index = low, high do
 		local middle = (index + 0.5) * CHUNK
@@ -387,11 +426,27 @@ local function updateChunks(map: Maps.Map, parent: Instance, at: number)
 		end
 	end
 	if best then
-		buildChunk(map, parent, best)
-		hasChanged = true
+		local index = best
+		isUrgent = math.abs((index + 0.5) * CHUNK - at) < HURRY_DISTANCE
+		builder = coroutine.create(function()
+			buildChunk(map, parent, index)
+			listTallProps()
+		end)
 	end
-	if hasChanged then
-		listTallProps()
+end
+
+-- Carries on with the chunk being built, for a moment.
+local function build()
+	buildUntil = os.clock() + (if isUrgent then HURRY_SECONDS else BUILD_SECONDS)
+	local current = builder
+	if current then
+		local ok, problem = coroutine.resume(current)
+		if not ok then
+			warn(`[MapView] Could not draw part of the map: {problem}`)
+		end
+		if coroutine.status(current) == "dead" then
+			builder = nil
+		end
 	end
 end
 
@@ -399,6 +454,7 @@ local function show(map: Maps.Map)
 	if folder then
 		folder:Destroy()
 	end
+	builder = nil
 	table.clear(chunks)
 	table.clear(roomAnswers)
 	table.clear(tallProps)
@@ -409,6 +465,7 @@ local function show(map: Maps.Map)
 	shownMap = map
 	Mood.set(map)
 	setWeather(map)
+	Backdrop.build(map, created)
 	created.Parent = Workspace
 end
 
@@ -451,6 +508,8 @@ function MapView.start()
 		if camera and shownMap and folder then
 			local at = Road.getNearest(shownMap, camera.CFrame.Position)
 			updateChunks(shownMap, folder, at)
+			build()
+			Backdrop.follow(camera.CFrame.Position)
 			moveScenery(camera.CFrame.Position)
 			Mood.lightStreet(shownMap.Time ~= "Day", lamps, camera.Focus.Position)
 		end

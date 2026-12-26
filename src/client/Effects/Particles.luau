@@ -6,7 +6,7 @@ local Workspace = game:GetService("Workspace")
 
 local Items = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Items"))
 
-local POOL = 24
+local POOL = 44
 local PUFF = "rbxasset://textures/particles/smoke_main.dds"
 local FLAME = "rbxasset://textures/particles/fire_main.dds"
 local SPARKLE = "rbxasset://textures/particles/sparkles_main.dds"
@@ -15,10 +15,12 @@ local MOST_SHAKE = 1
 local SHAKE_FADE = 2.4 -- how quickly shaking dies down
 local SHAKE_STUDS = 1.1
 local SHAKE_DEGREES = 0.9
+local PUNCH_FADE = 5
 
 local pool: { { spot: Attachment, emitter: ParticleEmitter } } = {}
 local nextIndex = 1
 local shake = 0
+local punch = 0
 
 local Particles = {}
 
@@ -54,6 +56,7 @@ type Burst = {
 	count: number,
 	life: number,
 	fall: number?, -- pulls particles down, in studs per second per second
+	push: Vector3?, -- blows them this way instead
 }
 
 local function burst(position: Vector3, look: Burst)
@@ -65,7 +68,7 @@ local function burst(position: Vector3, look: Burst)
 	emitter.Color = toSequence(look.colors)
 	emitter.Speed = NumberRange.new(look.speed * 0.4, look.speed)
 	emitter.Lifetime = NumberRange.new(look.life * 0.6, look.life)
-	emitter.Acceleration = Vector3.new(0, -(look.fall or -4), 0)
+	emitter.Acceleration = look.push or Vector3.new(0, -(look.fall or -4), 0)
 	emitter.LightEmission = if look.texture == PUFF then 0 else 0.7
 	emitter.LightInfluence = if look.texture == PUFF then 1 else 0
 	growAndFade(emitter, look.size, if look.texture == PUFF then 0.5 else 0)
@@ -107,6 +110,44 @@ function Particles.collapse(position: Vector3)
 		speed = 24,
 		count = 16,
 		life = 1.7,
+	})
+end
+
+-- A building coming down: dust rolling out along the ground, a tall cloud, and flying splinters.
+function Particles.demolish(position: Vector3, wide: number, high: number)
+	local dust = { Color3.fromRGB(236, 224, 204), Color3.fromRGB(196, 184, 168) }
+	for step = 1, 8 do
+		local way = CFrame.Angles(0, step * math.pi / 4, 0).LookVector
+		burst(position + way * wide * 0.6 + Vector3.new(0, 2, 0), {
+			texture = PUFF,
+			colors = dust,
+			size = 11,
+			speed = 34,
+			count = 5,
+			life = 1.7,
+			push = way * 60,
+		})
+	end
+	-- The tall cloud is thin and rises fast, so it never hides whoever is driving through it.
+	for level = 1, 2 do
+		burst(position + Vector3.new(0, 6 + high * level * 0.4, 0), {
+			texture = PUFF,
+			colors = dust,
+			size = 15,
+			speed = 28,
+			count = 4,
+			life = 1.6,
+			push = Vector3.new(0, 22, 0),
+		})
+	end
+	burst(position + Vector3.new(0, high * 0.4, 0), {
+		texture = SPARKLE,
+		colors = { Color3.fromRGB(255, 226, 150), Color3.fromRGB(255, 150, 70) },
+		size = 2.2,
+		speed = 85,
+		count = 30,
+		life = 1.3,
+		fall = 60,
 	})
 end
 
@@ -229,6 +270,16 @@ end
 -- Adds some shake, from 0 to 1. It fades quickly and never builds up past the limit.
 function Particles.shake(amount: number)
 	shake = math.min(MOST_SHAKE, math.max(shake, amount) + amount * 0.15)
+end
+
+-- Widens the view for an instant, in degrees, so a big hit feels like one.
+function Particles.punch(degrees: number)
+	punch = math.max(punch, degrees)
+end
+
+function Particles.getPunch(deltaTime: number): number
+	punch *= math.exp(-PUNCH_FADE * deltaTime)
+	return punch
 end
 
 -- How far to nudge the camera this frame.

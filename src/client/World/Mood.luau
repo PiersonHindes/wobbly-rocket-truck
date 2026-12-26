@@ -11,12 +11,17 @@ local Types =
 type Look = Types.Lighting & { Bloom: number, BloomFrom: number, Rays: number, SunColor: Color3 }
 
 local rgb = Color3.fromRGB
-local STREET_LIGHTS = 10 -- real lights on at once
+local STREET_LIGHTS = 14 -- real lights on at once
+local LIGHT_REACH = 185 -- a real light fades in from this far away, so none ever pops on
+local LAMP_BRIGHTNESS = 0.75
 local LAMP_COLOR = rgb(255, 214, 150)
-local MOVE_SECONDS = 0.3
+local MOVE_SECONDS = 0.05
+
+local NIGHT_HAZE = rgb(74, 82, 134)
 
 local lights: { { spot: Attachment, light: PointLight } } = {}
 local lastMoved = 0
+local atmosphere: Atmosphere? = nil
 
 local Mood = {}
 
@@ -38,17 +43,19 @@ local function getLook(map: Types.Map): Look
 		look.Bloom, look.BloomFrom, look.Rays = 0.4, 1.6, 0.14
 		look.SunColor = rgb(110, 55, 20)
 	elseif map.Time == "Night" then
-		look.ClockTime = 18.75 -- just after dark, while the sky is still deep blue
-		look.Latitude = 10
-		look.Brightness = 1.2
-		look.Ambient = rgb(66, 74, 120)
-		look.OutdoorAmbient = rgb(82, 94, 152)
-		look.HazeColor = rgb(80, 92, 160)
-		look.HazeDensity = 0.32
-		look.Tint = rgb(220, 228, 255)
-		look.Saturation = 0.22
-		look.Contrast = 0.14
-		look.Bloom, look.BloomFrom, look.Rays = 0.45, 1.7, 0
+		-- Bright moonlight: blue, but light enough to see everything.
+		look.ClockTime = 21.5
+		look.Latitude = 25
+		look.Brightness = 1.9
+		look.Ambient = rgb(98, 106, 152)
+		look.OutdoorAmbient = rgb(116, 126, 182)
+		look.HazeColor = NIGHT_HAZE
+		look.HazeDensity = 0
+		look.Tint = rgb(236, 238, 255)
+		look.Saturation = 0
+		look.Contrast = 0.05
+		look.Bloom, look.BloomFrom, look.Rays = 0.5, 1.35, 0
+		look.SunColor = rgb(24, 34, 66)
 	end
 	return look
 end
@@ -74,6 +81,9 @@ function Mood.set(map: Types.Map)
 	Lighting.OutdoorAmbient = look.OutdoorAmbient
 	Lighting.ColorShift_Top = look.SunColor
 	Lighting.EnvironmentSpecularScale = 0.15 -- a hint of shine without glaring roads
+	Lighting.EnvironmentDiffuseScale = 0
+	Lighting.GlobalShadows = true
+	Lighting.ShadowSoftness = 0.3
 
 	-- The place comes with its own effects, which would double up with these.
 	for _, effect in Lighting:GetChildren() do
@@ -82,12 +92,19 @@ function Mood.set(map: Types.Map)
 		end
 	end
 
-	local haze = getEffect("Atmosphere") :: Atmosphere
+	local haze = atmosphere or (getEffect("Atmosphere") :: Atmosphere)
 	haze.Color = look.HazeColor
 	haze.Decay = look.HazeColor
 	haze.Density = look.HazeDensity
 	haze.Haze = 1.2
 	haze.Glare = if map.Time == "Sunset" then 0.35 else 0
+	-- After dark Roblox's own haze turns black, so plain blue fog takes over.
+	local isNight = map.Time == "Night"
+	haze.Parent = if isNight then nil else Lighting
+	atmosphere = haze
+	Lighting.FogColor = NIGHT_HAZE
+	Lighting.FogStart = if isNight then 220 else 0
+	Lighting.FogEnd = if isNight then 1900 else 100000
 
 	local color = getEffect("ColorCorrectionEffect") :: ColorCorrectionEffect
 	color.TintColor = look.Tint
@@ -122,7 +139,7 @@ function Mood.lightStreet(isDark: boolean, lamps: { Vector3 }, near: Vector3)
 		local light = Instance.new("PointLight")
 		light.Color = LAMP_COLOR
 		light.Range = 40
-		light.Brightness = 0.6
+		light.Brightness = 0
 		light.Shadows = false
 		light.Parent = spot
 		spot.Parent = Workspace.Terrain
@@ -134,9 +151,11 @@ function Mood.lightStreet(isDark: boolean, lamps: { Vector3 }, near: Vector3)
 	end)
 	for index, slot in lights do
 		local lamp = nearest[index]
-		slot.light.Enabled = lamp ~= nil
-		if lamp then
+		local share = if lamp then 1 - (lamp - near).Magnitude / LIGHT_REACH else 0
+		slot.light.Enabled = share > 0
+		if lamp and share > 0 then
 			slot.spot.WorldPosition = lamp
+			slot.light.Brightness = LAMP_BRIGHTNESS * math.min(1, share * 1.8)
 		end
 	end
 end
