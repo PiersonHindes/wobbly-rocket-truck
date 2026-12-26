@@ -7,6 +7,7 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Maps = require(ReplicatedStorage.Shared.Maps)
+local Modes = require(script.Parent.Modes)
 local Remotes = require(script.Parent.Remotes)
 
 local CHOICES = 3
@@ -86,7 +87,7 @@ function Votes.run(status: Instance, current: Maps.Theme): Maps.Theme
 			voted += 1
 		end
 		local soon = Workspace:GetServerTimeNow() + Config.Round.VoteEarlySeconds
-		if voted > 0 and voted >= #Players:GetPlayers() and endsAt > soon then
+		if voted > 0 and voted >= Modes.countPlaying() and endsAt > soon then
 			endsAt = soon
 			status:SetAttribute("VoteEndsAt", endsAt)
 		end

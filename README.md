@@ -1,6 +1,6 @@
 # Wobbly Rocket Truck
 
-A co-op Roblox game for 1 to 8 players (working title). A truck carrying a fizzing homemade rocket can't stop. Everyone drives a bulldozer and smashes the buildings in its way. Press Shift (or the flame button) to boost. Never flatten a pink Puppy Hotel: that costs a heart. Win coins, spend them in the shop, vote for the next theme, play again.
+A co-op Roblox game for 1 to 8 players (working title). A truck carrying a fizzing homemade rocket can't stop. Everyone drives a bulldozer and smashes the buildings in its way. Press Shift (or the flame button) to boost. Never flatten a pink Puppy Hotel: that costs a heart. You start with a slow, weak bulldozer. Earn coins (even when you lose), buy upgrades, and get a little further each time. Reaching the finish is meant to be hard. Play solo or together.
 
 Code lives in `src/` and Rojo syncs it into Roblox Studio.
 
@@ -31,7 +31,9 @@ Edit scripts here, not in Studio: Rojo overwrites Studio's copy. The game builds
 - `stylua src`: tidy formatting
 
 ## Where to change things
-- Speeds, boost, camera, smashing, coins earned, vote time: `src/shared/Config.luau`
+- Bulldozer speed, crushing power and boost at each level, and what upgrades cost: `src/shared/Upgrades.luau`
+- Camera, smashing, coins earned, vote time: `src/shared/Config.luau`
+- The Solo or Together choice: `src/server/Modes.luau`. Solo moves the player to a server of their own, which only works once the game is published. In Studio, the test server just switches.
 - Sounds: the list at the top of `src/client/Effects/Sounds.luau`
 - Colours and style of the screen: `src/client/Screen/Ui.luau`
 - Day, sunset and night light: `src/client/World/Mood.luau`. How often each comes up is `pickTime` in `src/shared/MapBuilder.luau`
@@ -69,7 +71,7 @@ New building types go in `src/shared/BuildingKinds.luau`. New scenery goes in `s
 1. Copy an entry in `src/shared/Items.luau`, and give it a new `Id` and a price.
 2. Blades and toppers can also have a shape: add a function with the same `Id` in `src/shared/BulldozerLook.luau`.
 
-Never change or reuse an `Id` once people have bought the item, because their save remembers it. Items must only change looks and sounds.
+Never change or reuse an `Id` once people have bought the item, because their save remembers it. Items must only change looks and sounds; anything that changes how the bulldozer drives is an upgrade.
 
 ## Saving
-`src/server/Profiles.luau` saves coins and items. It only works once the game is published. Before that, or if a save can't be loaded, players get temporary coins and nothing is overwritten. To change what is saved, raise `VERSION` there and add a step to `migrations`.
+`src/server/Profiles.luau` saves coins, items, upgrades and your best distance. It only works once the game is published. Before that, or if a save can't be loaded, players get temporary coins and nothing is overwritten. To change what is saved, raise `VERSION` there and add a step to `migrations`.

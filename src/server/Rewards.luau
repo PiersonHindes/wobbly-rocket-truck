@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Bulldozers = require(script.Parent.Bulldozers)
 local Config = require(ReplicatedStorage.Shared.Config)
+local Modes = require(script.Parent.Modes)
 local Scores = require(script.Parent.Scores)
 local Wallets = require(script.Parent.Wallets)
 
@@ -13,8 +14,10 @@ local settings = Config.Coins
 
 local Rewards = {}
 
-function Rewards.give(won: boolean, heartsLeft: number)
+-- Share is how much of the road the truck covered, from 0 to 1.
+function Rewards.give(won: boolean, heartsLeft: number, share: number)
 	local teamSmashed = 0
+	local percent = math.floor(share * 100)
 	for _, player in Players:GetPlayers() do
 		teamSmashed += Scores.get(player)
 	end
@@ -28,6 +31,7 @@ function Rewards.give(won: boolean, heartsLeft: number)
 			Team = if helped
 				then math.min(teamSmashed // settings.TeamBlocksPerCoin, settings.MostTeamCoins)
 				else 0,
+			Distance = if helped then math.floor(share * settings.Distance) else 0,
 			Win = if helped and won then settings.Win else 0,
 			Hearts = if helped and won then heartsLeft * settings.PerHeart else 0,
 		}
@@ -38,6 +42,8 @@ function Rewards.give(won: boolean, heartsLeft: number)
 		end
 		player:SetAttribute("EarnedTotal", total)
 		Wallets.addCoins(player, total)
+		local isBest = helped and Wallets.recordBest(player, Modes.get(), percent)
+		player:SetAttribute("IsNewBest", isBest)
 	end
 end
 

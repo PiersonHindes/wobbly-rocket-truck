@@ -7,6 +7,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Upgrades = require(ReplicatedStorage.Shared:WaitForChild("Upgrades"))
 local Smashing = require(script.Parent.Parent:WaitForChild("Effects"):WaitForChild("Smashing"))
 
 local settings = Config.Bulldozer
@@ -51,7 +52,10 @@ local function easeSteer(current: number, target: number, deltaTime: number): nu
 end
 
 local function getTopSpeed(): number
-	return if Driving.isBoosting() then Config.Boost.Speed else settings.ForwardSpeed
+	local player = Players.LocalPlayer
+	return if Driving.isBoosting()
+		then Upgrades.getBoost(player).Speed
+		else Upgrades.getEngine(player).Speed
 end
 
 -- Drag is how much speed is lost to whatever you are smashing, from 0 to 1.

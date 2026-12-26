@@ -14,6 +14,7 @@ local Maps = require(ReplicatedStorage.Shared.Maps)
 local Road = require(ReplicatedStorage.Shared.Road)
 local Scores = require(script.Parent.Scores)
 local SmashZone = require(ReplicatedStorage.Shared.SmashZone)
+local Upgrades = require(ReplicatedStorage.Shared.Upgrades)
 
 type Building = {
 	model: Model,
@@ -97,7 +98,7 @@ function breakBlock(block: BasePart, player: Player?)
 			if isScoring then
 				Scores.add(player)
 			end
-			Boosts.add(player, Config.Boost.PerBlock)
+			Boosts.addBlock(player)
 		end
 	end
 	if info.isGround then
@@ -142,7 +143,7 @@ local function hitBlock(block: BasePart, player: Player, power: number)
 		return
 	end
 	info.lastHits[player] = now
-	-- A boost is no help against a Puppy Hotel.
+	-- Upgrades and boosts are no help against a Puppy Hotel.
 	info.damage += if info.building.isProtected then 1 else power
 	if info.damage >= info.building.strength or info.building.isCollapsing then
 		breakBlock(block, player)
@@ -349,7 +350,10 @@ end
 
 -- Breaks whatever this player's bulldozer is touching.
 function Buildings.smash(player: Player, bulldozerPivot: CFrame)
-	local power = if Boosts.isBoosting(player) then settings.BoostPower else 1
+	local power = Upgrades.getCrusher(player).Power
+	if Boosts.isBoosting(player) then
+		power *= settings.BoostPower
+	end
 	for _, block in SmashZone.getBlocks(bulldozerPivot, settings.ServerReach) do
 		hitBlock(block, player, power)
 	end

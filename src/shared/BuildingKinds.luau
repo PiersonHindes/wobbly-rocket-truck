@@ -652,7 +652,7 @@ Kinds.Crane = {
 
 -- The one building nobody should touch. It looks the same on every map, so everyone learns it.
 Kinds.PuppyHotel = {
-	Strength = 14, -- takes real effort to knock over
+	Strength = 10, -- takes real effort to knock over
 	SideWindows = true,
 	HasFlowers = true,
 	IsProtected = true,

@@ -11,8 +11,13 @@ local BulldozerLook = require(Shared:WaitForChild("BulldozerLook"))
 local Items = require(Shared:WaitForChild("Items"))
 local Sounds = require(script.Parent.Parent:WaitForChild("Effects"):WaitForChild("Sounds"))
 local Ui = require(script.Parent:WaitForChild("Ui"))
+local UpgradeCard = require(script.Parent:WaitForChild("UpgradeCard"))
+local Upgrades = require(Shared:WaitForChild("Upgrades"))
 
-local TAB_NAMES: { [Items.Slot]: string } = {
+type Tab = Items.Slot | "Upgrade"
+
+local TAB_NAMES: { [Tab]: string } = {
+	Upgrade = "Upgrades",
 	Paint = "Paint",
 	Blade = "Blades",
 	Topper = "Toppers",
@@ -135,7 +140,8 @@ function ShopScreen.start(gui: ScreenGui)
 	local request = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Shop") :: RemoteFunction
 	local horn = ReplicatedStorage.Remotes:WaitForChild("Horn") :: RemoteEvent
 	local cards: { Card } = {}
-	local openTab: Items.Slot = "Paint"
+	local upgradeCards: { UpgradeCard.Card } = {}
+	local openTab: Tab = "Upgrade"
 	local isWaiting = false
 
 	local panel = Ui.panel(
@@ -208,15 +214,25 @@ function ShopScreen.start(gui: ScreenGui)
 	-- As many cards across as fit comfortably.
 	local function fitCards()
 		local width = list.AbsoluteSize.X / math.max(panelScale.Scale, 0.01) - 20
-		local columns = math.clamp(width // (SMALLEST_CARD + CARD_GAP), 2, 4)
+		local isUpgrades = openTab == "Upgrade"
+		local columns = if isUpgrades
+			then #Upgrades.List
+			else math.clamp(width // (SMALLEST_CARD + CARD_GAP), 2, 4)
 		local cardWidth = math.floor((width - CARD_GAP * (columns - 1)) / columns)
 		if cardWidth > 0 then
-			grid.CellSize = UDim2.fromOffset(cardWidth, math.floor(math.max(cardWidth * 0.95, 150)))
+			-- Upgrades fill the whole space, so all of them show at once.
+			local height = if isUpgrades
+				then list.AbsoluteSize.Y / math.max(panelScale.Scale, 0.01) - 12
+				else math.max(cardWidth * 0.95, 150)
+			grid.CellSize = UDim2.fromOffset(cardWidth, math.floor(height))
 		end
 	end
 
 	local function updateCards()
 		Ui.setText(coinsInside, `💰 {ShopScreen.formatCoins(getCoins())}`)
+		for _, card in upgradeCards do
+			card.update(getCoins())
+		end
 		for _, card in cards do
 			local item = card.item
 			local isEquipped = Items.getEquipped(player, item.Slot) == item
@@ -240,22 +256,27 @@ function ShopScreen.start(gui: ScreenGui)
 		message.TextColor3 = if ok then Ui.GREEN else Ui.RED
 	end
 
-	local function press(item: Items.Item)
-		if isWaiting or Items.getEquipped(player, item.Slot) == item then
+	local function ask(action: string, id: string)
+		if isWaiting then
 			return
 		end
 		isWaiting = true
-		local action = if owns(item) then "Equip" else "Buy"
 		-- A lost connection makes this fail, which must not lock the shop.
 		local reached, ok, text = pcall(function()
-			return request:InvokeServer(action, item.Id)
+			return request:InvokeServer(action, id)
 		end)
 		isWaiting = false
 		if not reached then
 			ok, text = false, "Couldn't reach the shop"
 		end
 		say(ok, text)
-		Sounds.play(if not ok then "No" elseif action == "Buy" then "Buy" else "Equip")
+		Sounds.play(if not ok then "No" elseif action == "Equip" then "Equip" else "Buy")
+	end
+
+	local function press(item: Items.Item)
+		if Items.getEquipped(player, item.Slot) ~= item then
+			ask(if owns(item) then "Equip" else "Buy", item.Id)
+		end
 	end
 
 	local function makeCard(item: Items.Item, order: number)
@@ -283,13 +304,31 @@ function ShopScreen.start(gui: ScreenGui)
 		table.insert(cards, { item = item, button = button, outline = outline })
 	end
 
-	local tabButtons: { [Items.Slot]: TextButton } = {}
-	local function showTab(slot: Items.Slot)
-		openTab = slot
+	local function clearCards()
 		for _, card in cards do
 			(card.button.Parent :: Instance):Destroy()
 		end
 		table.clear(cards)
+		for _, card in upgradeCards do
+			card.frame:Destroy()
+		end
+		table.clear(upgradeCards)
+	end
+
+	local tabButtons: { [Tab]: TextButton } = {}
+	local function showTab(slot: Tab)
+		openTab = slot
+		clearCards()
+		fitCards()
+		if slot == "Upgrade" then
+			for order, upgrade in Upgrades.List do
+				local card = UpgradeCard.make(upgrade, order, ShopScreen.formatCoins, function()
+					ask("Upgrade", upgrade.Id)
+				end)
+				card.frame.Parent = list
+				table.insert(upgradeCards, card)
+			end
+		end
 		for name, button in tabButtons do
 			button.BackgroundColor3 = if name == slot then Ui.ORANGE else TAB_COLOR
 		end
@@ -301,13 +340,14 @@ function ShopScreen.start(gui: ScreenGui)
 		list.CanvasPosition = Vector2.zero
 		updateCards()
 	end
-	for order, slot in Items.Slots do
+	local tabNames: { Tab } = { "Upgrade", table.unpack(Items.Slots :: { any }) }
+	for order, slot in tabNames do
 		local button = Ui.button(slot, TAB_COLOR, function()
 			Sounds.play("Click")
 			showTab(slot)
 		end, 22)
 		button.LayoutOrder = order
-		button.Size = UDim2.fromScale(0.15, 1)
+		button.Size = UDim2.fromScale(0.13, 1)
 		button.Text = TAB_NAMES[slot]
 		button.Parent = tabs
 		tabButtons[slot] = button
@@ -325,15 +365,11 @@ function ShopScreen.start(gui: ScreenGui)
 		hornButton.Visible = not isOpen
 		if isOpen then
 			say(true, if player:GetAttribute("IsTemporary") then "Saving is off right now" else "")
-			fitCards()
 			showTab(openTab)
 			Ui.pop(panelScale, 0.8)
 		else
 			-- Previews cost a little to draw, so don't keep them while the shop is shut.
-			for _, card in cards do
-				(card.button.Parent :: Instance):Destroy()
-			end
-			table.clear(cards)
+			clearCards()
 		end
 	end
 	local function toggle()
@@ -362,6 +398,16 @@ function ShopScreen.start(gui: ScreenGui)
 	Ui.outline(coins, 2.5)
 	coins.Parent = shopButton
 	local coinsScale = Ui.scale(coins)
+
+	-- A green badge while there is an upgrade you can afford.
+	local badge = Ui.text("Badge", UDim2.fromScale(0.5, 0.5), UDim2.fromScale(1, -0.18), 24)
+	badge.Text = "⬆"
+	badge.BackgroundTransparency = 0
+	badge.BackgroundColor3 = Ui.GREEN
+	badge.ZIndex = 3
+	Ui.corner(badge, UDim.new(0.5, 0))
+	badge.Parent = shopButton
+	local badgeScale = Ui.scale(badge)
 
 	hornButton = Ui.sideButton("HornButton", "📣", Ui.BLUE, function()
 		horn:FireServer()
@@ -399,9 +445,14 @@ function ShopScreen.start(gui: ScreenGui)
 		if Ui.setText(coins, `💰 {ShopScreen.formatCoins(getCoins())}`) then
 			Ui.pop(coinsScale, 1.35)
 		end
+		local canUpgrade = UpgradeCard.canAffordAny(getCoins())
+		if badge.Visible ~= canUpgrade then
+			badge.Visible = canUpgrade
+			Ui.pop(badgeScale, 1.8)
+		end
 	end
 	player.AttributeChanged:Connect(function(name)
-		if name == "Coins" then
+		if name == "Coins" or string.find(name, "^Upgrade") then
 			showCoins()
 		end
 		if panel.Visible and not string.find(name, "^Earned") then

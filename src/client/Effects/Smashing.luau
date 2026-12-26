@@ -15,6 +15,7 @@ local Items = require(ReplicatedStorage.Shared:WaitForChild("Items"))
 local RubblePiles = require(script.Parent:WaitForChild("RubblePiles"))
 local Rubble = require(script.Parent:WaitForChild("Rubble"))
 local SmashZone = require(ReplicatedStorage.Shared:WaitForChild("SmashZone"))
+local Upgrades = require(ReplicatedStorage.Shared:WaitForChild("Upgrades"))
 local Sounds = require(script.Parent:WaitForChild("Sounds"))
 
 local settings = Config.Smashing
@@ -196,8 +197,9 @@ local function guessBroken(block: BasePart, push: Vector3)
 end
 
 -- A tough block that took a hit but is still standing: darker, with a few chips flying off.
-local function showCrack(block: BasePart, push: Vector3)
-	block.Color = block.Color:Lerp(CRACKED, 0.7 / Attributes.getNumber(block, "Strength", 2))
+local function showCrack(block: BasePart, push: Vector3, power: number)
+	local share = math.min(1, power / Attributes.getNumber(block, "Strength", 1))
+	block.Color = block.Color:Lerp(CRACKED, 0.6 * share)
 	Rubble.chip(block, push)
 	Sounds.playAt("Crack", block.Position)
 end
@@ -205,7 +207,7 @@ end
 -- Works out whether this hit breaks the block, in the same way as the server.
 local function hit(block: BasePart, push: Vector3, power: number): boolean
 	local strength = Attributes.getNumber(block, "Strength", 1)
-	if strength <= 1 then
+	if power >= strength then
 		guessBroken(block, push)
 		return true
 	end
@@ -224,7 +226,7 @@ local function hit(block: BasePart, push: Vector3, power: number): boolean
 		guessBroken(block, push)
 		return true
 	end
-	showCrack(block, push)
+	showCrack(block, push, power)
 	Particles.shake(SMASH_SHAKE)
 	return false
 end
@@ -310,6 +312,8 @@ function Smashing.step(
 	-- (a busy phone) counts as a normal one, for the same reason.
 	local ahead = math.max(0, forwards) * math.min(deltaTime, NORMAL_FRAME) * 1.5
 	local broken = 0
+	local myPower = Upgrades.getCrusher(Players.LocalPlayer).Power
+		* (if isBoosting then settings.BoostPower else 1)
 	local limit = getHotelLimit(pivot, topSpeed)
 	for _, block in SmashZone.getBlocks(pivot, settings.DriverReach, ahead) do
 		if isBroken(block) or guessed[block] or flown[block] then
@@ -317,7 +321,7 @@ function Smashing.step(
 		end
 		local model = block.Parent
 		local isHotel = model ~= nil and model:GetAttribute("IsProtected") == true
-		local power = if isBoosting and not isHotel then settings.BoostPower else 1
+		local power = if isHotel then 1 else myPower
 		if hit(block, push, power) then
 			broken += 1
 		elseif not isHotel then

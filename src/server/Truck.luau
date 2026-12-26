@@ -24,8 +24,9 @@ function Truck.getDistance(): number
 	return if current then TruckPath.getDistance(current) else 0
 end
 
--- Drives one truck down the road. Returns whether it made it, and how many hearts were left.
-function Truck.run(kind: Trucks.Truck): (boolean, number)
+-- Drives one truck down the road. Returns whether it made it, how many hearts were left,
+-- and how much of the road it covered, from 0 to 1.
+function Truck.run(kind: Trucks.Truck): (boolean, number, number)
 	local map = World.getMap()
 	local truck = TruckModel.build(kind.Id)
 	truck:SetAttribute("Map", map.Id)
@@ -58,7 +59,7 @@ function Truck.run(kind: Trucks.Truck): (boolean, number)
 			local won = hearts > 0
 			truck:SetAttribute("StoppedAt", distance)
 			truck:SetAttribute("Result", if won then "Won" else "Lost")
-			return won, hearts
+			return won, hearts, distance / length
 		end
 	end
 end

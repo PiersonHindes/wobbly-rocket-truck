@@ -13,6 +13,8 @@ export type Data = {
 	Coins: number,
 	Owned: { [string]: boolean },
 	Equipped: { [string]: string },
+	Upgrades: { [string]: number }, -- level of each upgrade
+	Best: { [string]: number }, -- furthest the truck has got in each mode, from 0 to 100
 }
 
 type Lock = { Session: string, At: number }
@@ -32,7 +34,7 @@ export type Profile = {
 }
 
 local STORE_NAME = "PlayerSaves"
-local VERSION = 1
+local VERSION = 2
 local MAX_COINS = 1e9
 
 local settings = {
@@ -47,14 +49,20 @@ local settings = {
 
 -- To change what is saved: raise VERSION, then add a step here that turns the old version into
 -- the next one. Step 1 would turn version 1 into version 2.
-local migrations: { [number]: (data: any) -> () } = {}
+local migrations: { [number]: (data: any) -> () } = {
+	-- Upgrades arrived. Everyone starts from the bottom, and keeps their coins and items.
+	[1] = function(data)
+		data.Upgrades = {}
+		data.Best = {}
+	end,
+}
 
 local Profiles = {}
 
 Profiles.Settings = settings
 
 local function newData(): Data
-	return { Version = VERSION, Coins = 0, Owned = {}, Equipped = {} }
+	return { Version = VERSION, Coins = 0, Owned = {}, Equipped = {}, Upgrades = {}, Best = {} }
 end
 
 -- Rebuilds saved data piece by piece, so anything damaged can't break the game.
@@ -84,6 +92,16 @@ local function clean(saved: any): Data
 			end
 		end
 	end
+	for _, name in { "Upgrades", "Best" } do
+		local numbers = saved[name]
+		if type(numbers) == "table" then
+			for id, value in numbers do
+				if type(id) == "string" and type(value) == "number" and value == value then
+					(data :: any)[name][id] = math.clamp(math.floor(value), 0, 100)
+				end
+			end
+		end
+	end
 	return data
 end
 
@@ -93,6 +111,8 @@ local function copyData(data: Data): Data
 		Coins = data.Coins,
 		Owned = table.clone(data.Owned),
 		Equipped = table.clone(data.Equipped),
+		Upgrades = table.clone(data.Upgrades),
+		Best = table.clone(data.Best),
 	}
 end
 

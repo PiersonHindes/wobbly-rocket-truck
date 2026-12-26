@@ -9,6 +9,7 @@ local Buildings = require(script.Parent.Buildings)
 local Bulldozers = require(script.Parent.Bulldozers)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Maps = require(ReplicatedStorage.Shared.Maps)
+local Modes = require(script.Parent.Modes)
 local Rewards = require(script.Parent.Rewards)
 local Scores = require(script.Parent.Scores)
 local Truck = require(script.Parent.Truck)
@@ -33,12 +34,18 @@ status.Parent = ReplicatedStorage
 
 local Round = {}
 
--- Someone has finished loading and is sitting in their bulldozer.
+-- Someone has finished loading, picked how to play, and is sitting in their bulldozer.
 local function isAnyoneReady(): boolean
 	for _, player in Players:GetPlayers() do
 		local character = player.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-		if player.Presence == Enum.PlayerPresence.Connected and humanoid and humanoid.SeatPart then
+		local isPlaying = Modes.hasChosen(player)
+		if
+			isPlaying
+			and player.Presence == Enum.PlayerPresence.Connected
+			and humanoid
+			and humanoid.SeatPart
+		then
 			return true
 		end
 	end
@@ -78,6 +85,7 @@ local function setUp(map: Maps.Map)
 end
 
 function Round.start()
+	Modes.start(status)
 	Votes.start()
 	local map = World.getMap()
 	while true do
@@ -98,17 +106,18 @@ function Round.start()
 				task.wait(SHOW_SECONDS)
 			end
 		end)
-		local won, heartsLeft = Truck.run(kind)
+		local won, heartsLeft, share = Truck.run(kind)
 		isRacing = false
 		Boosts.setRacing(false)
 
 		Buildings.setScoring(false)
-		Rewards.give(won, heartsLeft)
+		status:SetAttribute("Reached", math.floor(share * 100))
+		Rewards.give(won, heartsLeft, share)
 		showResult(won)
 		task.wait(Config.Round.ResultSeconds)
 		-- A new road and new buildings every time, even if the same theme wins again.
 		local theme = Votes.run(status, Maps.getTheme(map.Theme))
-		map = Maps.create(theme, random, #Players:GetPlayers())
+		map = Maps.create(theme, random, Modes.countPlaying())
 	end
 end
 

@@ -5,10 +5,12 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Items = require(ReplicatedStorage.Shared.Items)
+local Upgrades = require(ReplicatedStorage.Shared.Upgrades)
 local Profiles = require(script.Parent.Profiles)
 
 local AUTOSAVE_SECONDS = 60
 local SHUTDOWN_SECONDS = 25
+local MODES = { "Solo", "Together" }
 
 local store: Profiles.Store? = nil
 local profiles: { [Player]: Profiles.Profile } = {}
@@ -35,6 +37,13 @@ local function show(player: Player, profile: Profiles.Profile)
 	player:SetAttribute("Owned", table.concat(owned, ","))
 	for _, slot in Items.Slots do
 		player:SetAttribute(`Equipped{slot}`, data.Equipped[slot])
+	end
+	for _, upgrade in Upgrades.List do
+		local level = Upgrades.clampLevel(upgrade, data.Upgrades[upgrade.Id])
+		player:SetAttribute(`Upgrade{upgrade.Id}`, level)
+	end
+	for _, mode in MODES do
+		player:SetAttribute(`Best{mode}`, data.Best[mode] or 0)
 	end
 end
 
@@ -121,6 +130,37 @@ function Wallets.buy(player: Player, item: Items.Item): (boolean, string)
 	profile.data.Owned[item.Id] = true
 	show(player, profile)
 	return true, `You bought {item.Name}!`
+end
+
+-- Buys the next level of an upgrade. Returns what to tell the player.
+function Wallets.upgrade(player: Player, upgrade: Upgrades.Upgrade): (boolean, string)
+	local profile = profiles[player]
+	if not profile then
+		return false, "Still loading your coins"
+	end
+	local data = profile.data
+	local level = Upgrades.clampLevel(upgrade, data.Upgrades[upgrade.Id])
+	local price = upgrade.Prices[level + 1]
+	if not price then
+		return false, `{upgrade.Name} is as good as it gets`
+	elseif data.Coins < price then
+		return false, `You need {price - data.Coins} more coins`
+	end
+	data.Coins -= price
+	data.Upgrades[upgrade.Id] = level + 1
+	show(player, profile)
+	return true, `{upgrade.Name} is now level {level + 1}!`
+end
+
+-- Remembers the furthest the truck has got with this player. Returns whether this beat it.
+function Wallets.recordBest(player: Player, mode: string, percent: number): boolean
+	local profile = profiles[player]
+	if not profile or percent <= (profile.data.Best[mode] or 0) then
+		return false
+	end
+	profile.data.Best[mode] = percent
+	show(player, profile)
+	return true
 end
 
 function Wallets.equip(player: Player, item: Items.Item): (boolean, string)

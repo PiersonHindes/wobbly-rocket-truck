@@ -5,9 +5,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Config = require(Shared:WaitForChild("Config"))
 local Particles = require(script.Parent.Parent:WaitForChild("Effects"):WaitForChild("Particles"))
 local Items = require(Shared:WaitForChild("Items"))
+local Upgrades = require(Shared:WaitForChild("Upgrades"))
 local RubblePiles =
 	require(script.Parent.Parent:WaitForChild("Effects"):WaitForChild("RubblePiles"))
 local Sounds = require(script.Parent.Parent:WaitForChild("Effects"):WaitForChild("Sounds"))
@@ -53,7 +53,8 @@ local function add(model: Instance)
 end
 
 local function update(view: View)
-	local speed = view.chassis.AssemblyLinearVelocity.Magnitude / Config.Bulldozer.ForwardSpeed
+	local speed = view.chassis.AssemblyLinearVelocity.Magnitude
+		/ Upgrades.getEngine(view.owner).Speed
 	local share = math.clamp(speed, 0, 1)
 	local loudness = if view.owner == Players.LocalPlayer then 1 else OTHERS_VOLUME
 	view.engine.player.Volume = view.engine.volume * loudness * (0.45 + share * 0.55)

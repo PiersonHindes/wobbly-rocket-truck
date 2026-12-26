@@ -14,6 +14,7 @@ local BulldozerModel = require(script.Parent.BulldozerModel)
 local Config = require(ReplicatedStorage.Shared.Config)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Road = require(ReplicatedStorage.Shared.Road)
+local Upgrades = require(ReplicatedStorage.Shared.Upgrades)
 local Truck = require(script.Parent.Truck)
 local World = require(script.Parent.World)
 
@@ -38,9 +39,7 @@ local COLORS = {
 local CORRECTION_SECONDS = 0.4
 
 local check = Config.DriveCheck
-local normalSpeed = Config.Bulldozer.ForwardSpeed * check.SpeedLeeway
-local boostSpeed = Config.Boost.Speed * check.SpeedLeeway
-local maxAllowance = normalSpeed * check.LagSeconds
+local LARGEST_ALLOWANCE = 200 -- studs; checkEntry brings it down to what this player can do
 
 local entries: { [Player]: Entry } = {}
 local slots: { [Player]: number } = {}
@@ -88,7 +87,7 @@ local function placeBulldozer(player: Player, entry: Entry, cframe: CFrame)
 	chassis.AssemblyLinearVelocity = Vector3.zero
 	chassis.AssemblyAngularVelocity = Vector3.zero
 	entry.lastGoodCFrame = cframe
-	entry.travelAllowance = maxAllowance
+	entry.travelAllowance = LARGEST_ALLOWANCE
 	entry.flippedFor = 0
 
 	task.delay(CORRECTION_SECONDS, function()
@@ -174,7 +173,7 @@ local function giveBulldozer(player: Player, character: Model)
 	local entry: Entry = {
 		bulldozer = bulldozer,
 		lastGoodCFrame = startSpot,
-		travelAllowance = maxAllowance,
+		travelAllowance = LARGEST_ALLOWANCE,
 		flippedFor = 0,
 		driver = nil,
 	}
@@ -212,7 +211,8 @@ local function checkEntry(player: Player, entry: Entry, elapsed: number): boolea
 	local moved = (cframe.Position - entry.lastGoodCFrame.Position) * Vector3.new(1, 0, 1)
 
 	local isBoosting = Boosts.isBoosting(player, check.LagSeconds)
-	local speed = if isBoosting then boostSpeed else normalSpeed
+	local speed = check.SpeedLeeway
+		* (if isBoosting then Upgrades.getBoost(player).Speed else Upgrades.getEngine(player).Speed)
 	entry.travelAllowance = math.min(
 		speed * check.LagSeconds,
 		entry.travelAllowance + speed * elapsed

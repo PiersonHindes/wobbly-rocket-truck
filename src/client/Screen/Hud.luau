@@ -32,6 +32,7 @@ local HURT = TweenInfo.new(0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 -- Where the coins came from, in the order they are shown.
 local EARNINGS = {
 	{ Key = "Smash", Label = "Your smashing" },
+	{ Key = "Distance", Label = "How far it got" },
 	{ Key = "Team", Label = "Team work" },
 	{ Key = "Win", Label = "The truck made it" },
 	{ Key = "Hearts", Label = "Hearts left" },
@@ -87,7 +88,10 @@ local function buildTop(gui: ScreenGui)
 	addMarker("Finish", "🏁", 1, 2)
 	local you = addMarker("You", "🚜", 0, 3)
 	local truck = addMarker("Truck", "🚀", 0, 4)
-	return hearts, fill, you, truck
+	-- How far the truck has ever got with you: the mark to beat.
+	local best = addMarker("Best", "🚩", 0, 1)
+	best.Visible = false
+	return hearts, fill, you, truck, best
 end
 
 local function buildCard(gui: ScreenGui)
@@ -108,14 +112,14 @@ local function buildCard(gui: ScreenGui)
 
 	local amounts: { [string]: TextLabel } = {}
 	for index, earning in EARNINGS do
-		local y = 0.36 + (index - 1) * 0.085
+		local y = 0.35 + (index - 1) * 0.072
 		local label =
-			Ui.text(earning.Key, UDim2.fromScale(0.52, 0.075), UDim2.fromScale(0.1, y), 24)
+			Ui.text(earning.Key, UDim2.fromScale(0.52, 0.066), UDim2.fromScale(0.1, y), 24)
 		label.AnchorPoint = Vector2.zero
 		label.TextXAlignment = Enum.TextXAlignment.Left
 		label.Text = earning.Label
 		label.Parent = card
-		local amount = Ui.text("Amount", UDim2.fromScale(0.25, 0.075), UDim2.fromScale(0.9, y), 24)
+		local amount = Ui.text("Amount", UDim2.fromScale(0.25, 0.066), UDim2.fromScale(0.9, y), 24)
 		amount.AnchorPoint = Vector2.new(1, 0)
 		amount.TextXAlignment = Enum.TextXAlignment.Right
 		amount.TextColor3 = Ui.YELLOW
@@ -141,7 +145,7 @@ local function build(gui: ScreenGui)
 	hurt.BorderSizePixel = 0
 	hurt.Parent = gui
 
-	local hearts, fill, you, truck = buildTop(gui)
+	local hearts, fill, you, truck, bestMarker = buildTop(gui)
 
 	local message = Ui.text("Message", UDim2.fromScale(0.6, 0.09), UDim2.fromScale(0.5, 0.19), 46)
 	Ui.outline(message, 3)
@@ -182,6 +186,7 @@ local function build(gui: ScreenGui)
 		fill = fill,
 		you = you,
 		truck = truck,
+		bestMarker = bestMarker,
 		message = message,
 		messageScale = Ui.scale(message),
 		detail = detail,
@@ -284,6 +289,10 @@ function Hud.start(gui: ScreenGui, getChassis: () -> BasePart?)
 		ui.fill.Size = UDim2.fromScale(progress, 1)
 		ui.truck.Position = UDim2.fromScale(progress, 0.5)
 
+		local best = Attributes.getNumber(player, `Best{status:GetAttribute("Mode")}`)
+		ui.bestMarker.Visible = best > 0 and best < 100
+		ui.bestMarker.Position = UDim2.fromScale(best / 100, 0.2)
+
 		local chassis = getChassis()
 		ui.you.Visible = chassis ~= nil and truck ~= nil
 		if chassis and truck then
@@ -381,12 +390,17 @@ function Hud.start(gui: ScreenGui, getChassis: () -> BasePart?)
 		local won = status:GetAttribute("Won") == true
 		ui.title.Text = if won then "Made it!" else "BOOM!"
 		ui.title.TextColor3 = if won then Ui.GREEN else Ui.RED
-		ui.mine.Text = `You smashed {getSmashed()} blocks`
+		local reached = Attributes.getNumber(status, "Reached")
+		ui.mine.Text = if won
+			then `You smashed {getSmashed()} blocks`
+			else `The truck got {reached}% of the way`
 		-- Only worth saying when there is someone to compare with.
 		local name = status:GetAttribute("BestName")
 		ui.best.Text = if #Players:GetPlayers() > 1 and name ~= ""
 			then `Top smasher: {name} with {Attributes.getNumber(status, "BestScore")}`
-			else ""
+			elseif player:GetAttribute("IsNewBest") then "⭐ Your furthest yet!"
+			elseif won then ""
+			else `Your best: {Attributes.getNumber(player, `Best{status:GetAttribute("Mode")}`)}%`
 		Ui.pop(ui.cardScale, 0.5)
 	end
 

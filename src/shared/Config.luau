@@ -5,8 +5,8 @@ return {
 	GameName = "Wobbly Rocket Truck",
 
 	-- Speeds are in studs per second. A walking player does 16.
+	-- How fast and strong each player's bulldozer is comes from Upgrades.luau.
 	Bulldozer = {
-		ForwardSpeed = 56,
 		ReverseSpeed = 36,
 		TurnSpeed = 165, -- degrees per second
 		TurnEaseIn = 0.22, -- seconds of holding to reach full turning; higher = gentler taps
@@ -16,13 +16,10 @@ return {
 		TurnPower = 900, -- higher = turns start and stop more sharply
 	},
 
-	-- A burst of speed that also hits harder. Everyone gets the same one.
+	-- A burst of speed that also hits harder. How good it is comes from Upgrades.luau.
 	Boost = {
-		Speed = 90,
 		ViewKick = 9, -- how much wider the view gets, in degrees, so it feels fast
-		Seconds = 2.5,
-		RechargeSeconds = 9,
-		PerBlock = 0.021, -- share of a full charge you gain for each block you smash
+		BlockSeconds = 0.19, -- each block you smash is worth this many seconds of recharging
 	},
 
 	Round = {
@@ -55,8 +52,9 @@ return {
 		BlocksPerCoin = 4, -- one coin for this many blocks you smash
 		TeamBlocksPerCoin = 10, -- everyone gets one for this many blocks the team smashes
 		MostTeamCoins = 100,
-		Win = 40,
-		PerHeart = 8, -- for each heart left, if the truck makes it
+		Distance = 60, -- for the whole road; you get the share of it the truck covered
+		Win = 200, -- reaching the finish is meant to be hard, so it pays well
+		PerHeart = 25, -- for each heart left, if the truck makes it
 		HelpDistance = 60, -- drive this many studs in a round to share the team's coins
 	},
 
@@ -99,7 +97,7 @@ return {
 		ServerReach = 1, -- a little more generous, to allow for lag
 		HitSeconds = 0.22, -- pushing on a tough block hits it again this often
 		ServerHitSeconds = 0.17, -- a little quicker, to allow for lag
-		BoostPower = 3, -- a boosted hit counts as this many
+		BoostPower = 3, -- a boosted hit does this many times your usual damage
 		GuessSeconds = 2, -- how long the server has to agree with a hit
 	},
 

@@ -1,12 +1,13 @@
 --!strict
 -- Everyone's boost: a short burst of speed that also hits harder. A device can only ask for one;
--- the server keeps the charge and decides. Boosts are never sold, so the shop stays fair.
+-- the server keeps the charge and decides. How strong it is comes from each player's Boost upgrade.
 -- The player's BoostCharge (0 to 1) and BoostUntil attributes tell every device what to show.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Upgrades = require(ReplicatedStorage.Shared.Upgrades)
 local Remotes = require(script.Parent.Remotes)
 
 local settings = Config.Boost
@@ -31,6 +32,11 @@ function Boosts.add(player: Player, amount: number)
 	end
 end
 
+-- What one smashed block is worth.
+function Boosts.addBlock(player: Player)
+	Boosts.add(player, settings.BlockSeconds / Upgrades.getBoost(player).RechargeSeconds)
+end
+
 -- Everyone starts each race with a full charge.
 function Boosts.setRacing(racing: boolean)
 	isRacing = racing
@@ -50,7 +56,7 @@ local function use(player: Player)
 		return
 	end
 	charges[player] = 0
-	endsAt[player] = Workspace:GetServerTimeNow() + settings.Seconds
+	endsAt[player] = Workspace:GetServerTimeNow() + Upgrades.getBoost(player).Seconds
 	player:SetAttribute("BoostCharge", 0)
 	player:SetAttribute("BoostUntil", endsAt[player])
 end
@@ -80,7 +86,7 @@ function Boosts.start()
 		while true do
 			local elapsed = task.wait(SHOW_SECONDS)
 			for player, charge in charges do
-				Boosts.add(player, elapsed / settings.RechargeSeconds)
+				Boosts.add(player, elapsed / Upgrades.getBoost(player).RechargeSeconds)
 				if charge ~= charges[player] or player:GetAttribute("BoostCharge") ~= charge then
 					player:SetAttribute("BoostCharge", charges[player])
 				end
