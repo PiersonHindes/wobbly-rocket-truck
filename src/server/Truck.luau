@@ -17,6 +17,8 @@ local HIT_CENTER = CFrame.new(0, 4, 0)
 
 local random = Random.new()
 
+local current: Model? = nil
+
 local Truck = {}
 
 -- Drives the truck down the street once. Returns true if it made it.
@@ -27,6 +29,7 @@ function Truck.run(): boolean
 	truck:SetAttribute("Hearts", settings.Hearts)
 	truck:SetAttribute("StartTime", Workspace:GetServerTimeNow() + settings.StartDelay)
 	truck.Parent = Workspace
+	current = truck
 
 	local hearts = settings.Hearts
 	while true do
@@ -44,6 +47,14 @@ function Truck.run(): boolean
 			truck:SetAttribute("Result", if won then "Won" else "Lost")
 			return won
 		end
+	end
+end
+
+-- Takes the truck away, ready for the next round.
+function Truck.clear()
+	if current then
+		current:Destroy()
+		current = nil
 	end
 end
 

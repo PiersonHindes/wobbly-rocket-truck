@@ -35,6 +35,10 @@ return {
 		StraightStart = 55, -- drives straight this far first, past the parked bulldozers
 	},
 
+	Round = {
+		ResultSeconds = 7, -- how long the result shows before the next round
+	},
+
 	-- What the server allows before it puts a bulldozer back.
 	DriveCheck = {
 		SpeedLeeway = 1.3, -- 1.3 = up to 30% over top speed is fine

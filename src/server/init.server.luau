@@ -6,8 +6,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Buildings = require(script.Buildings)
 local Bulldozers = require(script.Bulldozers)
 local Config = require(ReplicatedStorage.Shared.Config)
+local Round = require(script.Round)
 local Street = require(script.Street)
-local Truck = require(script.Truck)
 
 local function onPlayerAdded(player: Player)
 	-- A folder named "leaderstats" shows up on the in-game leaderboard.
@@ -33,20 +33,4 @@ Bulldozers.start()
 
 print(`[Server] {Config.GameName} is running`)
 
--- One truck run for now. Repeating rounds come later.
--- The truck waits until someone has finished loading and is in their bulldozer.
-local function isAnyoneReady(): boolean
-	for _, player in Players:GetPlayers() do
-		local character = player.Character
-		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-		if player.Presence == Enum.PlayerPresence.Connected and humanoid and humanoid.SeatPart then
-			return true
-		end
-	end
-	return false
-end
-
-while not isAnyoneReady() do
-	task.wait(0.2)
-end
-Truck.run()
+Round.start()

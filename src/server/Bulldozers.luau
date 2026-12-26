@@ -179,6 +179,14 @@ local function onPlayerAdded(player: Player)
 	end
 end
 
+-- Everyone goes back to their parking spot, in their seat, ready for the next round.
+function Bulldozers.reset()
+	for player, entry in entries do
+		placeBulldozer(player, entry, entry.parkingSpot)
+		seatPlayer(player, entry)
+	end
+end
+
 function Bulldozers.start()
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	for _, player in Players:GetPlayers() do

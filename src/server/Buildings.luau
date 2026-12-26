@@ -63,6 +63,9 @@ local LAYOUT = {
 
 local settings = Config.Smashing
 local blockInfo: { [BasePart]: BlockInfo } = {}
+local isScoring = false
+-- Goes up at every reset, so a collapse left over from the last round knows to stop.
+local resetCount = 0
 
 local folder = Instance.new("Folder")
 folder.Name = "Buildings"
@@ -87,6 +90,9 @@ end
 
 -- No player means the truck did it, and nobody scores.
 local function addScore(player: Player?)
+	if not isScoring then
+		return
+	end
 	local leaderstats = player and player:FindFirstChild("leaderstats")
 	local smashed = leaderstats and leaderstats:FindFirstChild("Smashed")
 	if smashed and smashed:IsA("IntValue") then
@@ -102,10 +108,14 @@ local breakBlock: (block: BasePart, player: Player?) -> ()
 
 -- Everything still standing comes down in a quick ripple, lowest blocks first.
 local function collapse(building: Building, player: Player?)
+	local startedIn = resetCount
 	building.isCollapsing = true
 	for _, block in building.all do
 		if not isBroken(block) then
 			task.wait(settings.CollapseGap)
+			if resetCount ~= startedIn then
+				return
+			end
 			breakBlock(block, player)
 		end
 	end
@@ -134,7 +144,11 @@ function breakBlock(block: BasePart, player: Player?)
 
 	local above = info.above
 	if above then
+		local startedIn = resetCount
 		task.delay(settings.FallDelay, function()
+			if resetCount ~= startedIn then
+				return
+			end
 			for _, support in blockInfo[above].supports do
 				if not isBroken(support) then
 					return
@@ -231,6 +245,24 @@ function Buildings.start()
 	setUpRubbleCollisions()
 	for index, position in LAYOUT do
 		build(position, STYLES[(index - 1) % #STYLES + 1])
+	end
+end
+
+-- Blocks only count towards scores during a race.
+function Buildings.setScoring(enabled: boolean)
+	isScoring = enabled
+end
+
+-- Puts every building back up.
+function Buildings.reset()
+	resetCount += 1
+	for block, info in blockInfo do
+		info.building.groundBroken = 0
+		info.building.isCollapsing = false
+		if isBroken(block) then
+			block:SetAttribute("Broken", nil)
+			SmashZone.setBlockVisible(block, true)
+		end
 	end
 end
 

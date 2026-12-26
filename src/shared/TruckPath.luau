@@ -37,12 +37,13 @@ end
 type Waypoint = { distance: number, sideways: number }
 
 -- The same seed always gives the same path, so the server and every device agree on it.
-local pathsBySeed: { [number]: { Waypoint } } = {}
+-- Only the latest path is kept, because there is only ever one truck.
+local lastSeed: number? = nil
+local lastWaypoints: { Waypoint } = {}
 
 local function getWaypoints(seed: number): { Waypoint }
-	local existing = pathsBySeed[seed]
-	if existing then
-		return existing
+	if seed == lastSeed then
+		return lastWaypoints
 	end
 	local random = Random.new(seed)
 	local width = settings.WeaveWidth
@@ -57,7 +58,7 @@ local function getWaypoints(seed: number): { Waypoint }
 		sideways = nextSideways
 		table.insert(waypoints, { distance = distance, sideways = sideways })
 	end
-	pathsBySeed[seed] = waypoints
+	lastSeed, lastWaypoints = seed, waypoints
 	return waypoints
 end
 
