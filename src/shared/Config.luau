@@ -42,6 +42,17 @@ return {
 		Pairs = 0.075, -- added to the chance of two buildings side by side
 	},
 
+	-- Rainy races. Only maps with CanRain get them.
+	-- To make it rain every time while testing in Studio, tick ForceRain on Workspace (see README).
+	Rain = {
+		Chance = 1 / 6, -- how often it rains on a map that can have rain
+		SideGrip = 0.7, -- share of the grip a bulldozer needs to turn without sliding; lower = more slippery
+		TruckWider = 1.25, -- the truck's swerves are this much wider, as far as the road allows
+		TruckSlide = 0.25, -- share of each swerve it runs on past the end, before sliding back
+		MostSlide = 4, -- but never more than this many studs
+		TailSwing = 14, -- how far its back end swings out, in degrees
+	},
+
 	Parking = {
 		Lanes = { -21, -10, 10, 21 }, -- leaves the middle clear for the truck
 		FirstRow = 28, -- studs along the road

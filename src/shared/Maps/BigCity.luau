@@ -102,6 +102,7 @@ local theme: Types.Theme = {
 			Colors = { rgb(140, 158, 195), rgb(196, 166, 158), rgb(168, 186, 196) },
 		},
 	},
+	CanRain = true,
 	Lighting = {
 		ClockTime = 15,
 		Latitude = 35,

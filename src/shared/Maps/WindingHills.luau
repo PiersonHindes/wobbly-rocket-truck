@@ -105,6 +105,7 @@ local theme: Types.Theme = {
 		},
 	},
 	Weather = "Leaves",
+	CanRain = true,
 	Lighting = {
 		ClockTime = 16.2,
 		Latitude = 30,

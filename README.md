@@ -53,6 +53,11 @@ The server only makes plain building blocks. Each device adds windows, trim and 
 
 Hills, towers, mesas or mountains stand all round the map (`src/client/World/Backdrop.luau`), so nobody ever sees where it ends. Each theme picks one with `Backdrop`.
 
+## Rain
+About 1 race in 6 is rainy on Toy Town, Winding Hills and Big City (themes with `CanRain`). Bulldozers slide a little, and the truck swerves wider, runs on too far and slides back (`src/shared/TruckSlide.luau`). Tune it all under `Rain` in `src/shared/Config.luau`.
+
+To make it rain every time while testing: in Studio, click Workspace in the Explorer, scroll down to Attributes in Properties, and tick `ForceRain` before you press Play. It does nothing in the published game.
+
 ## Add a map theme
 1. Copy a file in `src/shared/Maps/`, such as `WindingHills.luau`, and change its `Id` and `Name`.
 2. List some road `Pieces`. Each is a few stretches with a `Length` in studs, and `Turn` is how many degrees a stretch bends. The builder flips pieces left to right by itself.

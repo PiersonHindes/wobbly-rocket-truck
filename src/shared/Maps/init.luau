@@ -3,6 +3,9 @@
 -- A finished map's id is its theme, a random number and how many players it is made for, like
 -- "BigCity#4821#3". That short name is all
 -- the server sends; each device builds the same map from it.
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
 local MapBuilder = require(script.Parent.MapBuilder)
 local Types = require(script.Types)
 
@@ -10,6 +13,7 @@ export type Map = Types.Map
 export type Theme = Types.Theme
 
 local LARGEST_SEED = 1000000
+local RAIN_TRIES = 1000
 
 local themes: { Theme } = {
 	require(script.ToyTown),
@@ -57,9 +61,25 @@ function Maps.get(id: unknown): Map
 	return map
 end
 
+-- For testing: ticking ForceRain on Workspace makes every map that can have rain a rainy one.
+-- It does nothing in the published game.
+local function isRainForced(): boolean
+	return RunService:IsStudio() and Workspace:GetAttribute("ForceRain") == true
+end
+
 -- A brand new map in this theme, harder for more players.
 function Maps.create(theme: Theme, random: Random, players: number): Map
-	return Maps.get(`{theme.Id}#{random:NextInteger(1, LARGEST_SEED)}#{math.max(1, players)}`)
+	local seed = random:NextInteger(1, LARGEST_SEED)
+	if theme.CanRain and isRainForced() then
+		-- Picks a number that rains by itself, so every device agrees without being told.
+		for _ = 1, RAIN_TRIES do
+			if MapBuilder.pickRain(theme, seed) then
+				break
+			end
+			seed = random:NextInteger(1, LARGEST_SEED)
+		end
+	end
+	return Maps.get(`{theme.Id}#{seed}#{math.max(1, players)}`)
 end
 
 return Maps

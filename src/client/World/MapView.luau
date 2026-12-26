@@ -29,6 +29,9 @@ local BUILD_SECONDS = 0.0025 -- time spent on new scenery each frame, so nothing
 local HURRY_SECONDS = 0.02 -- and when something close by is still missing
 local HURRY_DISTANCE = 450
 
+-- A wet road is darker and shines.
+local WET_COLOR, WET_DARKER, WET_SHINE = Color3.fromRGB(34, 32, 32), 0.6, 0.16
+
 local HILL_CORNERS = {
 	Vector3.new(11, 0, 11),
 	Vector3.new(11, 0, -11),
@@ -83,7 +86,8 @@ local function paintStrip(
 	thickness: number,
 	color: Color3,
 	from: number,
-	finish: number
+	finish: number,
+	shine: number?
 )
 	local function pointAt(distance: number): Vector3
 		return Road.getCFrame(map, distance, sideways).Position
@@ -103,7 +107,7 @@ local function paintStrip(
 		local turn = look:Angle(Road.getCFrame(map, to).LookVector)
 		local size = Vector3.new(width, thickness, (b - a).Magnitude + turn * width)
 		local cframe = CFrame.lookAt((a + b) / 2, b) + Vector3.new(0, thickness / 2, 0)
-		paint(parent, name, size, cframe, color)
+		paint(parent, name, size, cframe, color).Reflectance = shine or 0
 		from = to
 	end
 end
@@ -157,9 +161,15 @@ local function buildFinishArch(map: Maps.Map, parent: Instance)
 	BuildingKinds.write(banner, Enum.NormalId.Back, "FINISH", Color3.fromRGB(255, 214, 80))
 end
 
+local function getRoadColor(map: Maps.Map): Color3
+	local color = map.Road.Color
+	return if map.IsRaining then color:Lerp(WET_COLOR, WET_DARKER) else color
+end
+
 local function paintRoad(map: Maps.Map, parent: Instance, from: number, to: number)
 	local road = map.Road
-	paintStrip(map, parent, "Road", 0, road.Width, 0.1, road.Color, from, to)
+	local shine = if map.IsRaining then WET_SHINE else 0
+	paintStrip(map, parent, "Road", 0, road.Width, 0.1, getRoadColor(map), from, to, shine)
 	for _, side in { -1, 1 } do
 		local pavement = side * (road.Width + road.PavementWidth) / 2
 		local width = road.PavementWidth
@@ -257,7 +267,7 @@ local function placeProp(
 		color = if rule.Colors then rule.Colors[random:NextInteger(1, #rule.Colors)] else nil,
 		random = random,
 		isDark = map.Time ~= "Day",
-		road = map.Road.Color,
+		road = getRoadColor(map),
 		line = map.Road.LineColor,
 	}, parent, chunk.lamps, chunk.movers)
 	if prop and not rule.Length then
@@ -297,6 +307,8 @@ type Air = {
 	speed: NumberRange,
 	life: NumberRange,
 	glow: number,
+	stretch: number?, -- pulls each one out into a streak along the way it falls
+	fade: number?, -- how see-through each one is
 }
 
 local AIR: { [string]: Air } = {
@@ -307,6 +319,16 @@ local AIR: { [string]: Air } = {
 		speed = NumberRange.new(14, 20),
 		life = NumberRange.new(3, 4),
 		glow = 0,
+	},
+	Rain = {
+		color = Color3.fromRGB(214, 228, 245),
+		size = 1.4,
+		rate = 600,
+		speed = NumberRange.new(105, 125),
+		life = NumberRange.new(0.65, 0.8),
+		glow = 0,
+		stretch = 3,
+		fade = 0.15,
 	},
 	Leaves = {
 		color = Color3.fromRGB(235, 160, 70),
@@ -326,14 +348,21 @@ local AIR: { [string]: Air } = {
 	},
 }
 
--- Snow, leaves or fireflies float around the camera, so a few look like a whole sky full.
+-- Whether what is in the air tonight is fireflies.
+local function hasFireflies(map: Maps.Map): boolean
+	return map.Time == "Night" and map.Weather ~= "Snow" and not map.IsRaining
+end
+
+-- Rain, snow, leaves or fireflies float around the camera, so a few look like a whole sky full.
 local function setWeather(map: Maps.Map)
 	if snowCloud then
 		snowCloud:Destroy()
 		snowCloud = nil
 	end
 	local name: string? = map.Weather
-	if map.Time == "Night" and name ~= "Snow" then
+	if map.IsRaining then
+		name = "Rain"
+	elseif hasFireflies(map) then
 		name = "Fireflies"
 	end
 	local air = if name then AIR[name] else nil
@@ -357,7 +386,12 @@ local function setWeather(map: Maps.Map)
 	emitter.Speed = air.speed
 	emitter.SpreadAngle = if air.glow > 0 then Vector2.new(80, 80) else Vector2.new(15, 15)
 	emitter.Size = NumberSequence.new(air.size)
-	emitter.Transparency = NumberSequence.new(0.15)
+	emitter.Transparency = NumberSequence.new(air.fade or 0.15)
+	if air.stretch then
+		emitter.Orientation = Enum.ParticleOrientation.VelocityParallel
+		emitter.Squash = NumberSequence.new(-air.stretch) -- below 0 is longer and thinner
+		emitter.SpreadAngle = Vector2.new(3, 3)
+	end
 	emitter.LightEmission = air.glow
 	emitter.LightInfluence = 0.3 * (1 - air.glow)
 	emitter.Parent = cloud
@@ -508,9 +542,7 @@ function MapView.start()
 			-- Fireflies stay low, and everything else falls from above.
 			local look = camera.CFrame.LookVector * Vector3.new(1, 0, 1) * 60
 			local spot = camera.CFrame.Position + look
-			local isLow = shownMap ~= nil
-				and shownMap.Time == "Night"
-				and shownMap.Weather ~= "Snow"
+			local isLow = shownMap ~= nil and hasFireflies(shownMap)
 			snowCloud.Position = Vector3.new(spot.X, if isLow then 12 else spot.Y + 14, spot.Z)
 		end
 	end)

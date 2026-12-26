@@ -8,7 +8,14 @@ local Workspace = game:GetService("Workspace")
 local Types =
 	require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Maps"):WaitForChild("Types"))
 
-type Look = Types.Lighting & { Bloom: number, BloomFrom: number, Rays: number, SunColor: Color3 }
+type Look = Types.Lighting & {
+	Bloom: number,
+	BloomFrom: number,
+	Rays: number,
+	SunColor: Color3,
+	Fog: Color3,
+	Haze: number,
+}
 
 local rgb = Color3.fromRGB
 local STREET_LIGHTS = 14 -- real lights on at once
@@ -21,14 +28,34 @@ local NIGHT_HAZE = rgb(74, 82, 134)
 
 local lights: { { spot: Attachment, light: PointLight } } = {}
 local lastMoved = 0
+local clouds: Clouds? = nil
 local atmosphere: Atmosphere? = nil
 
 local Mood = {}
+
+-- Rain turns the sky grey and hides the sun, but it stays light enough to see everything.
+local function dull(look: any, time: Types.Time)
+	look.SunColor = rgb(0, 0, 0)
+	look.Rays = 0
+	look.Bloom *= 0.6
+	look.Saturation -= 0.22
+	look.Tint = look.Tint:Lerp(rgb(214, 224, 240), 0.7)
+	if time == "Night" then
+		look.Brightness = 1.5
+		look.Fog = rgb(66, 72, 96)
+	else
+		look.Brightness *= 0.4
+		look.HazeColor = look.HazeColor:Lerp(rgb(146, 154, 166), 0.9)
+		look.HazeDensity += 0.16
+		look.Haze = 3.2
+	end
+end
 
 local function getLook(map: Types.Map): Look
 	local look = table.clone(map.Lighting) :: any
 	look.Bloom, look.BloomFrom, look.Rays = 0.35, 1.6, 0.05
 	look.SunColor = rgb(0, 0, 0)
+	look.Fog, look.Haze = NIGHT_HAZE, 1.2
 	if map.Time == "Sunset" then
 		look.ClockTime = 17.6
 		look.Latitude = 12
@@ -56,6 +83,9 @@ local function getLook(map: Types.Map): Look
 		look.Contrast = 0.05
 		look.Bloom, look.BloomFrom, look.Rays = 0.5, 1.35, 0
 		look.SunColor = rgb(24, 34, 66)
+	end
+	if map.IsRaining then
+		dull(look, map.Time)
 	end
 	return look
 end
@@ -96,15 +126,29 @@ function Mood.set(map: Types.Map)
 	haze.Color = look.HazeColor
 	haze.Decay = look.HazeColor
 	haze.Density = look.HazeDensity
-	haze.Haze = 1.2
-	haze.Glare = if map.Time == "Sunset" then 0.35 else 0
+	haze.Haze = look.Haze
+	haze.Glare = if map.Time == "Sunset" and not map.IsRaining then 0.35 else 0
 	-- After dark Roblox's own haze turns black, so plain blue fog takes over.
 	local isNight = map.Time == "Night"
 	haze.Parent = if isNight then nil else Lighting
 	atmosphere = haze
-	Lighting.FogColor = NIGHT_HAZE
+	Lighting.FogColor = look.Fog
 	Lighting.FogStart = if isNight then 220 else 0
 	Lighting.FogEnd = if isNight then 1900 else 100000
+
+	-- A lid of grey cloud. At night the painted sky covers it anyway.
+	if clouds then
+		clouds:Destroy()
+		clouds = nil
+	end
+	if map.IsRaining and not isNight then
+		local lid = Instance.new("Clouds")
+		lid.Cover = 1
+		lid.Density = 0.9
+		lid.Color = rgb(120, 126, 138)
+		lid.Parent = Workspace.Terrain
+		clouds = lid
+	end
 
 	local color = getEffect("ColorCorrectionEffect") :: ColorCorrectionEffect
 	color.TintColor = look.Tint

@@ -8,6 +8,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Maps = require(Shared:WaitForChild("Maps"))
 local Road = require(Shared:WaitForChild("Road"))
+local TruckSlide = require(Shared:WaitForChild("TruckSlide"))
 local Trucks = require(Shared:WaitForChild("Trucks"))
 
 local STRAIGHT_START = 55 -- drives straight this far first, past the parked bulldozers
@@ -68,8 +69,7 @@ function TruckPath.getDistance(truck: Instance): number
 	return math.clamp(driven, 0, TruckPath.getLength(truck))
 end
 
--- Lean says whether the truck turns early (below 1) or late (above 1) on the way to this point.
-type Waypoint = { distance: number, sideways: number, lean: number }
+type Waypoint = TruckSlide.Waypoint
 
 type Move = "Hold" | "Drift" | "Swerve" | "Jink"
 
@@ -100,21 +100,23 @@ end
 -- Only the latest path is kept, because there is only ever one truck.
 local lastKey = ""
 local lastWaypoints: { Waypoint } = {}
+local lastHotels: { TruckSlide.Hotel } = {}
 
-local function getWaypoints(truck: Instance): { Waypoint }
+local function getWaypoints(truck: Instance): ({ Waypoint }, { TruckSlide.Hotel })
 	local attribute = truck:GetAttribute("PathSeed")
 	local seed = if type(attribute) == "number" then attribute else 0
 	local trip = getTrip(truck)
 	local map, kind = trip.map, trip.kind
 	local key = `{seed} {map.Id} {kind.Id}`
 	if key == lastKey then
-		return lastWaypoints
+		return lastWaypoints, lastHotels
 	end
 
 	local random = Random.new(seed)
 	local widest = (map.Road.Width - kind.HitSize.X) / 2 - ROAD_EDGE_GAP
 	local width = math.min(kind.WeaveWidth, widest)
 	local length = map.FinishAt - map.StartAt
+	local hotels: { TruckSlide.Hotel } = {}
 	local waypoints: { Waypoint } = { { distance = STRAIGHT_START, sideways = 0, lean = 1 } }
 	local distance, sideways = STRAIGHT_START, 0
 	local lastMove: Move = "Hold"
@@ -174,10 +176,15 @@ local function getWaypoints(truck: Instance): { Waypoint }
 		add(at - reach, side, 1)
 		local after = away * random:NextNumber(closest, math.min(furthest, closest + 7))
 		add(at + reach, after, 1)
+		table.insert(hotels, { from = at - reach, to = at + reach, away = away, closest = closest })
 	end
 	wander(length)
-	lastKey, lastWaypoints = key, waypoints
-	return waypoints
+	-- In rain, the same moves are made on a slippery road.
+	if map.IsRaining then
+		waypoints = TruckSlide.widen(waypoints, hotels, map.Road.Width, kind.HitSize)
+	end
+	lastKey, lastWaypoints, lastHotels = key, waypoints, hotels
+	return waypoints, hotels
 end
 
 -- How far left or right of the middle the truck is, gliding from one waypoint to the next.
@@ -194,13 +201,34 @@ local function getSideways(waypoints: { Waypoint }, distance: number): number
 end
 
 function TruckPath.getCFrame(truck: Instance, distance: number): CFrame
-	local map = getTrip(truck).map
-	local waypoints = getWaypoints(truck)
+	local trip = getTrip(truck)
+	local map = trip.map
+	local waypoints, hotels = getWaypoints(truck)
 	local function pointAt(d: number): Vector3
 		return Road.getCFrame(map, map.StartAt + d, getSideways(waypoints, d)).Position
 	end
 	local position = pointAt(distance)
-	return CFrame.lookAt(position, position + pointAt(distance + 1) - pointAt(distance - 1))
+	local path = CFrame.lookAt(position, position + pointAt(distance + 1) - pointAt(distance - 1))
+	if not map.IsRaining then
+		return path
+	end
+
+	-- Sliding: the nose points further into the turn than the truck is going.
+	local function sidewaysAt(d: number): number
+		return getSideways(waypoints, d)
+	end
+	local swing = TruckSlide.getSwing(sidewaysAt, hotels, distance)
+	local turned = path * CFrame.Angles(0, -swing, 0)
+	local road = Road.getCFrame(map, map.StartAt + distance)
+	local look = road:VectorToObjectSpace(turned.LookVector)
+	local sideways = sidewaysAt(distance)
+	local safe = TruckSlide.keepOnRoad(
+		sideways,
+		math.atan2(look.X, -look.Z),
+		map.Road.Width,
+		trip.kind.HitSize
+	)
+	return turned + road.RightVector * (safe - sideways)
 end
 
 return TruckPath

@@ -7,6 +7,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Maps = require(ReplicatedStorage.Shared:WaitForChild("Maps"))
 local Upgrades = require(ReplicatedStorage.Shared:WaitForChild("Upgrades"))
 local Smashing = require(script.Parent.Parent:WaitForChild("Effects"):WaitForChild("Smashing"))
 
@@ -66,6 +67,20 @@ local function getTopSpeed(): number
 		else Upgrades.getEngine(player).Speed
 end
 
+local function isWet(): boolean
+	local status = ReplicatedStorage:FindFirstChild("Round")
+	local id = status and status:GetAttribute("Map")
+	return type(id) == "string" and Maps.get(id).IsRaining
+end
+
+-- The share of its usual sideways grip a bulldozer has on a wet road. Speed, braking and turning stay
+-- the same. A slow bulldozer never needs all its grip, so in rain it loses more of it. That way rain
+-- feels just as slippery before and after buying upgrades.
+local function getWetGrip(): number
+	local needed = getTopSpeed() * turnSpeed / settings.SideGrip
+	return Config.Rain.SideGrip * math.min(1, needed)
+end
+
 -- Drag is how much speed is lost to whatever you are smashing, from 0 to 1.
 local function setSpeeds(seat: VehicleSeat, throttle: number, steer: number, drag: number)
 	local model = seat.Parent
@@ -83,9 +98,25 @@ local function setSpeeds(seat: VehicleSeat, throttle: number, steer: number, dra
 		drive:SetAttribute("NormalForce", normalForce)
 	end
 	local grip = 1 + (Config.Smashing.SlowGrip - 1) * math.min(1, drag * 2)
-	drive.MaxAxesForce = (normalForce :: Vector3) * Vector3.new(1, 1, grip)
+	local sideGrip, forwards = 1, throttle * topSpeed
+	if isWet() then
+		sideGrip = getWetGrip()
+		-- Sliding sideways uses up some of the top speed. Otherwise a long slide would keep getting
+		-- faster, and the server would put the bulldozer back for speeding.
+		local velocity = (chassis :: BasePart).AssemblyLinearVelocity
+		local cframe = (chassis :: BasePart).CFrame
+		local sideways = velocity:Dot(cframe.RightVector)
+		local left = math.sqrt(math.max(0, getTopSpeed() ^ 2 - sideways ^ 2))
+		if forwards > left then
+			forwards = left
+			if velocity:Dot(cframe.LookVector) > left then
+				grip = math.max(grip, Config.Smashing.SlowGrip)
+			end
+		end
+	end
+	drive.MaxAxesForce = (normalForce :: Vector3) * Vector3.new(sideGrip, 1, grip)
 	-- Forward is -Z, and turning right is a negative turn around Y.
-	drive.VectorVelocity = Vector3.new(0, 0, -throttle * topSpeed)
+	drive.VectorVelocity = Vector3.new(0, 0, -forwards)
 	turn.AngularVelocity = Vector3.new(0, -steer * turnSpeed, 0)
 end
 

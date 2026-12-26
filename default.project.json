@@ -15,6 +15,7 @@
     },
     "Workspace": {
       "$properties": { "FilteringEnabled": true },
+      "$attributes": { "ForceRain": false },
       "Baseplate": {
         "$className": "Part",
         "$properties": {

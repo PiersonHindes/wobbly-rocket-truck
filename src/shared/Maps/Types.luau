@@ -75,6 +75,7 @@ type Look = {
 	Scenery: { SceneryRule },
 	Backdrop: Backdrop,
 	Weather: ("Snow" | "Leaves")?,
+	CanRain: boolean?, -- some races here are rainy
 	Lighting: Lighting,
 }
 
@@ -91,6 +92,7 @@ export type Theme = Look & {
 export type Map = Look & {
 	Theme: string,
 	Time: Time,
+	IsRaining: boolean,
 	Seed: number,
 	Players: number, -- how many players it was made for
 	Road: Road,

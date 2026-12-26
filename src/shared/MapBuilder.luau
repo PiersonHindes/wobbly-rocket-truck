@@ -182,6 +182,11 @@ local function pickTime(seed: number): Types.Time
 	return if roll < 0.45 then "Day" elseif roll < 0.7 then "Sunset" else "Night"
 end
 
+-- Rain has its own dice too.
+function MapBuilder.pickRain(theme: Theme, seed: number): boolean
+	return theme.CanRain == true and Random.new(seed + 5077):NextNumber() < Config.Rain.Chance
+end
+
 function MapBuilder.build(theme: Theme, id: string, seed: number, players: number): Map
 	local extra = math.clamp(players, 1, difficulty.MostPlayers) - 1
 	-- A faster truck gets a longer road, so races still take about a minute.
@@ -203,6 +208,7 @@ function MapBuilder.build(theme: Theme, id: string, seed: number, players: numbe
 	map.Theme = theme.Id
 	map.Seed = seed
 	map.Time = pickTime(seed)
+	map.IsRaining = MapBuilder.pickRain(theme, seed)
 	map.Players = extra + 1
 	map.Pace = theme.Pace * faster
 	map.Road = road
