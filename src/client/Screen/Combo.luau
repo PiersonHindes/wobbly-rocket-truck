@@ -47,7 +47,7 @@ function Combo.add(): number
 	return count
 end
 
-function Combo.start(gui: ScreenGui)
+function Combo.start(gui: GuiObject)
 	local created = Ui.text("Combo", UDim2.fromScale(0.24, 0.17), UDim2.fromScale(0.74, 0.4), 44)
 	created.Rotation = 6
 	created.Visible = false

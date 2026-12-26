@@ -14,11 +14,11 @@ local FollowCamera = require(script:WaitForChild("Vehicles"):WaitForChild("Follo
 local Hud = require(script:WaitForChild("Screen"):WaitForChild("Hud"))
 local MapView = require(script:WaitForChild("World"):WaitForChild("MapView"))
 local ShopScreen = require(script:WaitForChild("Screen"):WaitForChild("ShopScreen"))
-local ModeScreen = require(script:WaitForChild("Screen"):WaitForChild("ModeScreen"))
+local BreakScreen = require(script:WaitForChild("Screen"):WaitForChild("BreakScreen"))
+local LobbyScreen = require(script:WaitForChild("Screen"):WaitForChild("LobbyScreen"))
 local Smashing = require(script:WaitForChild("Effects"):WaitForChild("Smashing"))
 local Sounds = require(script:WaitForChild("Effects"):WaitForChild("Sounds"))
 local TruckView = require(script:WaitForChild("Vehicles"):WaitForChild("TruckView"))
-local VoteScreen = require(script:WaitForChild("Screen"):WaitForChild("VoteScreen"))
 
 local gui = Instance.new("ScreenGui")
 gui.Name = "Hud"
@@ -28,6 +28,13 @@ gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
+-- Everything that only belongs in a race. The lobby hides it.
+local race = Instance.new("Frame")
+race.Name = "Race"
+race.Size = UDim2.fromScale(1, 1)
+race.BackgroundTransparency = 1
+race.Parent = gui
+
 Sounds.start()
 Particles.start()
 MapView.start()
@@ -36,12 +43,12 @@ BuildingView.start()
 Driving.start()
 TruckView.start()
 FollowCamera.start(Driving.getChassis, Driving.isBoosting)
-Hud.start(gui, Driving.getChassis)
-Combo.start(gui)
-VoteScreen.start(gui)
-ShopScreen.start(gui)
-ModeScreen.start(gui)
-BoostButton.start(gui)
+Hud.start(race, Driving.getChassis)
+Combo.start(race)
+ShopScreen.start(race)
+BreakScreen.start(race)
+LobbyScreen.start(gui, race, Driving.getChassis)
+BoostButton.start(race)
 BulldozerView.start()
 
 print(`[Client] Welcome to {Config.GameName}, {Players.LocalPlayer.DisplayName}`)

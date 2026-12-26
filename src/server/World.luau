@@ -15,7 +15,8 @@ local LARGEST_PART = 2048 -- Roblox's limit
 local EDGE_GAP = 6 -- how far past the road edge a rescued bulldozer is put
 local AHEAD_OF_TRUCK = 170 -- where someone who joins during a race starts
 
-local current = Maps.create(Maps.getTheme(Config.Round.FirstMap), Random.new(), 1)
+local random = Random.new()
+local current = Maps.create(Maps.pickTheme(random), random, 1)
 
 -- Rubble only bounces on this
 PhysicsService:RegisterCollisionGroup("Ground")

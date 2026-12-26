@@ -543,6 +543,11 @@ function MapView.start()
 			local look = camera.CFrame.LookVector * Vector3.new(1, 0, 1) * 60
 			local spot = camera.CFrame.Position + look
 			local isLow = shownMap ~= nil and hasFireflies(shownMap)
+			-- No snow or rain in the garage
+			local emitter = snowCloud:FindFirstChildOfClass("ParticleEmitter")
+			if emitter then
+				emitter.Enabled = not Mood.isIndoors()
+			end
 			snowCloud.Position = Vector3.new(spot.X, if isLow then 12 else spot.Y + 14, spot.Z)
 		end
 	end)

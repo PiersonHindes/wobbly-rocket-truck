@@ -1,8 +1,9 @@
 --!strict
--- Solo or Together. Together is an ordinary server that anyone can join. Solo moves the player to
--- a server of their own. Coins, items and upgrades are the same in both.
+-- The lobby, and the choice made there: Solo or Together (called Multiplayer on screen; saves use the
+-- name Together, so don't change it). Together is an ordinary server that anyone can join. Solo
+-- moves the player to a server of their own. Coins, items and upgrades are the same in both.
 -- The Round folder's Mode attribute says which kind of server this is. A player's Mode attribute
--- is set once they have chosen, and they don't play until then.
+-- is set while they play. Without one they are in the lobby, with no character and no bulldozer.
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -55,6 +56,14 @@ local function setCurrent(mode: Mode)
 	end
 end
 
+local function removeCharacter(player: Player)
+	local character = player.Character
+	if character then
+		player.Character = nil
+		character:Destroy()
+	end
+end
+
 local function say(player: Player, text: string?)
 	player:SetAttribute("ModeMessage", text)
 end
@@ -88,10 +97,38 @@ local function move(player: Player, mode: Mode): boolean
 	return false
 end
 
+-- Gives a player a new character. Nobody gets one by themselves, because the lobby has none.
+local function spawnCharacter(player: Player)
+	if player.Parent ~= Players or not Modes.hasChosen(player) then
+		return
+	end
+	local ok, problem = pcall(function()
+		player:LoadCharacterAsync()
+	end)
+	if not ok then
+		warn(`[Modes] Could not load a character: {problem}`)
+	end
+	if not Modes.hasChosen(player) then
+		removeCharacter(player) -- they went back to the lobby while it loaded
+	end
+end
+
+-- Leaves the lobby and joins in here.
+local function enter(player: Player, mode: Mode)
+	say(player, nil)
+	player:SetAttribute("Mode", mode)
+	task.spawn(spawnCharacter, player)
+end
+
+function Modes.goToLobby(player: Player)
+	say(player, nil)
+	player:SetAttribute("Mode", nil)
+	removeCharacter(player)
+end
+
 local function choose(player: Player, mode: Mode)
 	if mode == current then
-		say(player, nil)
-		player:SetAttribute("Mode", mode)
+		enter(player, mode)
 		return
 	end
 	moving[player] = true
@@ -103,8 +140,7 @@ local function choose(player: Player, mode: Mode)
 	-- Nobody else is here, so this server can simply become the other kind.
 	if #Players:GetPlayers() == 1 then
 		setCurrent(mode)
-		say(player, nil)
-		player:SetAttribute("Mode", mode)
+		enter(player, mode)
 	else
 		say(player, if mode == "Solo" then BUSY else FAILED)
 	end
@@ -126,17 +162,31 @@ local function onPlayerAdded(player: Player)
 		return player:GetJoinData().TeleportData
 	end)
 	local wanted = if ok and type(joined) == "table" then joined.Mode else nil
+	player.CharacterAdded:Connect(function(character)
+		local humanoid = character:WaitForChild("Humanoid", 10)
+		if humanoid and humanoid:IsA("Humanoid") then
+			humanoid.Died:Once(function()
+				task.wait(Players.RespawnTime)
+				if player.Character == character then
+					spawnCharacter(player)
+				end
+			end)
+		end
+	end)
 	if current == "Solo" or wanted == current then
-		player:SetAttribute("Mode", current)
+		enter(player, current)
+	else
+		removeCharacter(player) -- one may have appeared before this script ran
 	end
 end
 
 function Modes.start(roundStatus: Instance)
 	status = roundStatus
+	Players.CharacterAutoLoads = false
 	setCurrent(current)
 	local remote = Remotes.event("Mode")
 	remote.OnServerEvent:Connect(function(player: Player, wanted: unknown)
-		if moving[player] or not isAllowed(player) then
+		if moving[player] or Modes.hasChosen(player) or not isAllowed(player) then
 			return
 		end
 		if wanted == "Solo" or wanted == "Together" then

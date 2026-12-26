@@ -1,5 +1,6 @@
 --!strict
 -- Moves the truck smoothly on this device and shows its hearts, countdown and result.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -11,6 +12,7 @@ local RubblePiles =
 local Rubble = require(script.Parent.Parent:WaitForChild("Effects"):WaitForChild("Rubble"))
 local Sounds = require(script.Parent.Parent:WaitForChild("Effects"):WaitForChild("Sounds"))
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Attributes = require(Shared:WaitForChild("Attributes"))
 local Maps = require(Shared:WaitForChild("Maps"))
 local TruckPath = require(Shared:WaitForChild("TruckPath"))
 local Trucks = require(Shared:WaitForChild("Trucks"))
@@ -48,8 +50,10 @@ end
 local function blowUp(truck: Model)
 	local position = truck:GetPivot().Position + Vector3.new(0, 5, 0)
 	Particles.boom(position)
-	Particles.shake(1)
-	Sounds.play("Boom")
+	if not Attributes.isInLobby(Players.LocalPlayer) then
+		Particles.shake(1)
+		Sounds.play("Boom")
+	end
 
 	for _, part in truck:GetDescendants() do
 		if part:IsA("BasePart") then
@@ -72,8 +76,10 @@ local CONFETTI = {
 
 -- Fires confetti from both sides of the finish line.
 local function celebrate(truck: Model)
-	Sounds.play("Win")
-	Sounds.play("Cheer")
+	if not Attributes.isInLobby(Players.LocalPlayer) then
+		Sounds.play("Win")
+		Sounds.play("Cheer")
+	end
 	local base = truck:GetPivot()
 	for index, color in CONFETTI do
 		local side = if index % 2 == 0 then -22 else 22

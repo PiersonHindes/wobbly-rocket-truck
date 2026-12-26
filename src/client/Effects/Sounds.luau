@@ -46,7 +46,7 @@ local SOUNDS: { [string]: Sound } = {
 	Buy = { ids = { 9113728625 }, volume = 0.7 },
 	Equip = { ids = { 9126073001 }, volume = 0.5 },
 	Click = { ids = { 9119717529 }, volume = 0.6, vary = 0.05 },
-	Vote = { ids = { 9113649171 }, volume = 0.6 },
+	Lobby = { ids = { 9042127221 }, volume = 0.14 }, -- "Shoppers Delight", APM Music
 	No = { ids = { 9113085764 }, volume = 0.3, pitch = 1.3 },
 }
 
@@ -156,6 +156,27 @@ function Sounds.loop(name: string, part: BasePart): Loop
 		volume = sound.volume,
 		destroy = function()
 			spot:Destroy()
+		end,
+	}
+end
+
+-- Quiet music that repeats until it is destroyed.
+function Sounds.music(name: string): Loop
+	local sound = SOUNDS[name]
+	local audio = Instance.new("AudioPlayer")
+	audio.Name = `{name}Music`
+	audio.Looping = true
+	local output = SoundService:FindFirstChild("GameOutput")
+	if output then
+		connect(audio, output, audio)
+	end
+	audio.Parent = SoundService
+	begin(audio, sound.ids[1], sound.volume, sound.pitch or 1)
+	return {
+		player = audio,
+		volume = sound.volume,
+		destroy = function()
+			audio:Destroy()
 		end,
 	}
 end

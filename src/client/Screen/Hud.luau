@@ -42,7 +42,7 @@ local player = Players.LocalPlayer
 
 local Hud = {}
 
-local function buildTop(gui: ScreenGui)
+local function buildTop(gui: GuiObject)
 	local top = Instance.new("Frame")
 	top.Name = "Top"
 	top.AnchorPoint = Vector2.new(0.5, 0)
@@ -94,7 +94,7 @@ local function buildTop(gui: ScreenGui)
 	return hearts, fill, you, truck, best
 end
 
-local function buildCard(gui: ScreenGui)
+local function buildCard(gui: GuiObject)
 	local card = Ui.panel(
 		"Result",
 		UDim2.fromScale(0.5, 0.7),
@@ -135,7 +135,7 @@ local function buildCard(gui: ScreenGui)
 	return card, title, mine, amounts, total, best
 end
 
-local function build(gui: ScreenGui)
+local function build(gui: GuiObject)
 	-- Red round the whole screen for a moment when the truck is hurt.
 	local hurt = Instance.new("Frame")
 	hurt.Name = "Hurt"
@@ -235,7 +235,7 @@ local function nameCulprit(truck: Instance?, name: string): string
 end
 
 -- getChassis returns the bulldozer you are driving, or nil.
-function Hud.start(gui: ScreenGui, getChassis: () -> BasePart?)
+function Hud.start(gui: GuiObject, getChassis: () -> BasePart?)
 	local ui = build(gui)
 	local status = ReplicatedStorage:WaitForChild("Round")
 
@@ -252,12 +252,17 @@ function Hud.start(gui: ScreenGui, getChassis: () -> BasePart?)
 	local tipFrom: Vector3? = nil
 	local isTipDone = false
 	local joinTipUntil = 0
-	local firstTruck = Workspace:FindFirstChild("Truck")
-	if status:GetAttribute("Phase") == "Playing" and firstTruck then
-		if TruckPath.getCountdown(firstTruck) == 0 then
-			joinTipUntil = os.clock() + JOIN_TIP_SECONDS
+	local function onModeChanged()
+		local truck = Workspace:FindFirstChild("Truck")
+		local isRacing = status:GetAttribute("Phase") == "Playing" and truck ~= nil
+		if not Attributes.isInLobby(player) and isRacing then
+			if TruckPath.getCountdown(truck :: Instance) == 0 then
+				joinTipUntil = os.clock() + JOIN_TIP_SECONDS
+			end
 		end
 	end
+	player:GetAttributeChangedSignal("Mode"):Connect(onModeChanged)
+	onModeChanged()
 
 	local function onHeartLost(left: number, truck: Instance?)
 		local culprit = truck and truck:GetAttribute("Culprit")
@@ -338,12 +343,10 @@ function Hud.start(gui: ScreenGui, getChassis: () -> BasePart?)
 		end
 		local message, detail, count = "", "", ""
 		if phase == "Waiting" then
-			if player:GetAttribute("Mode") == nil then
-				message = "" -- the menu is open
-			elseif isStillLoading() then
+			if isStillLoading() then
 				message = "Loading your upgrades..."
 				detail = "This can take a few minutes if your last game ended badly"
-			else
+			elseif not getChassis() then
 				message = "Get in your bulldozer to start"
 			end
 		elseif phase == "Playing" and truck then
@@ -459,6 +462,9 @@ function Hud.start(gui: ScreenGui, getChassis: () -> BasePart?)
 	end
 
 	RunService.PreRender:Connect(function()
+		if Attributes.isInLobby(player) then
+			return
+		end
 		local phase = status:GetAttribute("Phase")
 		local truck = Workspace:FindFirstChild("Truck")
 		showTruck(truck)

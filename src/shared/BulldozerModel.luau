@@ -1,8 +1,7 @@
 --!strict
--- Builds one bulldozer out of plain blocks. It faces -Z and sits on Y = 0.
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-
-local Config = require(ReplicatedStorage.Shared.Config)
+-- Builds one bulldozer out of plain blocks. It faces -Z and sits on Y = 0. The server builds the ones
+-- people drive, and each device builds the one in its garage.
+local Config = require(script.Parent.Config)
 
 export type Bulldozer = {
 	model: Model,
