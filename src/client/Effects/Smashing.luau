@@ -111,10 +111,6 @@ local function watchBuilding(building: Instance)
 	if not building:IsA("Model") then
 		return
 	end
-	if building:GetAttribute("IsProtected") then
-		local frame, size = building:GetBoundingBox()
-		hotels[building] = { frame = frame, half = size / 2 }
-	end
 	building:GetAttributeChangedSignal("Collapsing"):Connect(function()
 		hotels[building] = nil
 		local position = building:GetBoundingBox().Position
@@ -123,6 +119,14 @@ local function watchBuilding(building: Instance)
 		shakeNear(position, COLLAPSE_SHAKE)
 		RubblePiles.add(building)
 	end)
+	if
+		building:GetAttribute("IsProtected")
+		and SmashZone.waitForBlocks(building)
+		and not building:GetAttribute("Collapsing")
+	then
+		local frame, size = building:GetBoundingBox()
+		hotels[building] = { frame = frame, half = size / 2 }
+	end
 end
 
 local function watchBlock(block: Instance)
@@ -313,7 +317,7 @@ function Smashing.start()
 	local buildings = Workspace:WaitForChild("Buildings")
 	buildings.ChildAdded:Connect(watchBuilding)
 	for _, building in buildings:GetChildren() do
-		watchBuilding(building)
+		task.spawn(watchBuilding, building)
 	end
 	buildings.ChildRemoved:Connect(function(building)
 		hotels[building] = nil

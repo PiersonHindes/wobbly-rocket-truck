@@ -117,7 +117,11 @@ function breakBlock(block: BasePart, player: Player?)
 			if resetCount ~= startedIn then
 				return
 			end
-			for _, support in blockInfo[above].supports do
+			local aboveInfo = blockInfo[above]
+			if not aboveInfo then
+				return -- the building was cleared away behind the truck
+			end
+			for _, support in aboveInfo.supports do
 				if not isBroken(support) then
 					return
 				end
@@ -285,6 +289,7 @@ local function build(
 	end
 	model:SetAttribute("Strength", strength)
 	model:SetAttribute("IsProtected", building.isProtected)
+	model:SetAttribute("BlockCount", #building.all) -- see SmashZone.waitForBlocks
 	return building
 end
 

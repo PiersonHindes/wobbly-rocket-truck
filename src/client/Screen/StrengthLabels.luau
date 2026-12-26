@@ -1,8 +1,10 @@
 --!strict
 -- Floating signs over buildings that aren't ordinary: how tough they are, or that they are
 -- Puppy Hotels. They only show on buildings near you, so the road ahead stays clear.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
+local SmashZone = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SmashZone"))
 local Ui = require(script.Parent:WaitForChild("Ui"))
 
 local SEE_DISTANCE = 230 -- from the camera, which sits 76 studs behind you
@@ -26,6 +28,9 @@ local function add(building: Instance)
 		return
 	end
 
+	if not SmashZone.waitForBlocks(building) or building:GetAttribute("Collapsing") then
+		return
+	end
 	local cframe, size = building:GetBoundingBox()
 	local anchor = building:FindFirstChildWhichIsA("BasePart")
 	if not anchor then
@@ -55,7 +60,7 @@ function StrengthLabels.start()
 	local folder = Workspace:WaitForChild("Buildings")
 	folder.ChildAdded:Connect(add)
 	for _, building in folder:GetChildren() do
-		add(building)
+		task.spawn(add, building)
 	end
 end
 

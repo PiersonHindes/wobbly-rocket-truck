@@ -27,6 +27,25 @@ function SmashZone.getBlocks(bulldozerPivot: CFrame, reach: number, ahead: numbe
 	return Workspace:GetPartBoundsInBox(center, size, params)
 end
 
+-- A building can reach a player's device before its blocks do. This waits until every block is
+-- here, so the building can be measured. Returns false if it was cleared away first.
+function SmashZone.waitForBlocks(building: Model): boolean
+	while building.Parent do
+		local count = 0
+		for _, child in building:GetChildren() do
+			if child:IsA("BasePart") then
+				count += 1
+			end
+		end
+		local wanted = building:GetAttribute("BlockCount")
+		if type(wanted) == "number" and count >= wanted then
+			return true
+		end
+		task.wait(0.1)
+	end
+	return false
+end
+
 -- Used by both sides so a broken block looks the same on each.
 function SmashZone.setBlockVisible(block: BasePart, visible: boolean)
 	block.Transparency = if visible then 0 else 1
