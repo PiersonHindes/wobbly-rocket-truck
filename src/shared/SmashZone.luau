@@ -13,15 +13,18 @@ local SmashZone = {}
 
 SmashZone.BLOCK_TAG = "SmashBlock"
 
--- bulldozerPivot is on the ground, facing forwards. Reach widens the zone on every side.
-function SmashZone.getBlocks(bulldozerPivot: CFrame, reach: number): { BasePart }
+-- bulldozerPivot is on the ground, facing forwards. Reach widens the zone on every side, and
+-- ahead (if given) stretches it only at the front.
+function SmashZone.getBlocks(bulldozerPivot: CFrame, reach: number, ahead: number?): { BasePart }
 	local buildings = Workspace:FindFirstChild("Buildings")
 	if not buildings then
 		return {}
 	end
 	params.FilterDescendantsInstances = { buildings }
-	local size = SIZE + Vector3.new(reach * 2, 0, reach * 2)
-	return Workspace:GetPartBoundsInBox(bulldozerPivot * CENTER, size, params)
+	local extra = ahead or 0
+	local size = SIZE + Vector3.new(reach * 2, 0, reach * 2 + extra)
+	local center = bulldozerPivot * CENTER * CFrame.new(0, 0, -extra / 2)
+	return Workspace:GetPartBoundsInBox(center, size, params)
 end
 
 -- Used by both sides so a broken block looks the same on each.
